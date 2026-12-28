@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>游戏渲染与性能优化学习记录 · 目录</title>
+<style>
+  :root {
+    --bg: #f4f6f3;
+    --paper: #ffffff;
+    --ink: #1a3435;
+    --muted: #5a6f6c;
+    --line: #dce5df;
+    --teal: #187b71;
+    --teal-soft: #e6f4f0;
+    --indigo: #4f46e5;
+    --indigo-soft: #eef2ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.7;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 36px 20px 72px; }
+  header {
+    display: flex; align-items: flex-end; justify-content: space-between;
+    gap: 16px; flex-wrap: wrap; margin-bottom: 28px;
+    padding-bottom: 20px; border-bottom: 1px solid var(--line);
+  }
+  .eyebrow {
+    font-size: 11px; font-weight: 700; letter-spacing: .12em;
+    color: var(--teal); text-transform: uppercase; margin-bottom: 6px;
+  }
+  h1 { margin: 0 0 8px; font-size: clamp(24px, 3vw, 32px); line-height: 1.25; }
+  .sub { margin: 0; color: var(--muted); font-size: 15px; max-width: 640px; }
+  .gh-link {
+    display: inline-flex; align-items: center; gap: 6px;
+    text-decoration: none; font-size: 13px; font-weight: 600;
+    color: var(--ink); background: var(--paper); border: 1px solid var(--line);
+    padding: 8px 14px; border-radius: 10px;
+  }
+  .gh-link:hover { border-color: var(--teal); color: var(--teal); }
+  .grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+  .card {
+    background: var(--paper); border: 1px solid var(--line);
+    border-radius: 16px; padding: 24px 26px;
+    display: flex; flex-direction: column; gap: 10px;
+    transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+  }
+  .card:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(26, 52, 53, .08); border-color: #b7d2c9; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
+  .tag { padding: 2px 9px; border-radius: 999px; font-weight: 700; font-size: 11.5px; }
+  .tag.teal { background: var(--teal-soft); color: var(--teal); }
+  .tag.indigo { background: var(--indigo-soft); color: var(--indigo); }
+  .card h2 { margin: 0; font-size: 20px; line-height: 1.35; }
+  .card h2 a { color: inherit; text-decoration: none; }
+  .card h2 a:hover { color: var(--teal); }
+  .card p { margin: 0; color: var(--muted); font-size: 14.5px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 4px;
+    text-decoration: none; font-size: 13px; font-weight: 600;
+    padding: 7px 14px; border-radius: 9px; border: 1px solid var(--line);
+    color: var(--ink); background: #fff;
+  }
+  .btn.primary { background: var(--teal); border-color: var(--teal); color: #fff; }
+  .btn.primary:hover { background: #126357; }
+  .btn.indigo { background: var(--indigo); border-color: var(--indigo); color: #fff; }
+  .btn.indigo:hover { background: #4338ca; }
+  .btn:hover:not(.primary):not(.indigo) { border-color: var(--teal); color: var(--teal); }
+  .tip {
+    margin-top: 26px; padding: 16px 20px; border-radius: 12px;
+    background: #eef4f1; border: 1px dashed #b9cfc5;
+    font-size: 13.5px; color: var(--muted);
+  }
+  .tip code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: #fff; padding: 1px 6px; border-radius: 5px; font-size: .92em; color: var(--ink);
+  }
+  footer { margin-top: 32px; font-size: 12.5px; color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="eyebrow">GAME RENDERING &amp; PERFORMANCE NOTES</div>
+      <h1>游戏渲染与性能优化学习记录</h1>
+      <p class="sub">用生活比喻、离线交互实验和真实项目抓帧数据，持续记录 Unity 渲染原理、Draw Call 降低、合批、内存 GC 与真机优化实战。</p>
+    </div>
+    <a class="gh-link" href="https://github.com/kkjusdoit/unity-rendering-tutorial" target="_blank" rel="noopener">GitHub 仓库 ↗</a>
+  </header>
+
+  <main class="grid">
+    <article class="card">
+      <div class="meta">
+        <span class="tag indigo">02 · 性能优化实战</span>
+        <span>2026-12-25</span>
+        <span>Unity 6 URP · Frame Debugger</span>
+        <span>离线交互 · 零外部依赖</span>
+      </div>
+      <h2><a href="drawcall-optimization/">从 2,070 到 660 Draw Calls：AntHaul 核心玩法性能优化小白实战全书</a></h2>
+      <p>零基础也能读懂的完整实战复盘：用「派工单 / 换颜料桶 / 货车打包」讲透 Draw Call、SetPass、SRP Batcher vs GPU Instancing、Render Queue 拉链穿插和 GC 隐形垃圾；内含互动模拟器、4 大工况实测看板、6 张高清前后对比与 7 关回归拼图。</p>
+      <div class="actions">
+        <a class="btn indigo" href="drawcall-optimization/">打开互动报告 →</a>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="meta">
+        <span class="tag teal">01 · 渲染入门</span>
+        <span>2026-12-11</span>
+        <span>12 步实验 · WebGL</span>
+        <span>离线交互 · 零外部依赖</span>
+      </div>
+      <h2><a href="./">一条水道的诞生：Unity 渲染交互教程</a></h2>
+      <p>以 PackingDuck 的开放水道实现为例，用 12 个可拖拽、可旋转的实验步骤，解释遮罩、距离场、逐像素上色、Mesh、UV、透明混合与场景合成。</p>
+      <div class="actions">
+        <a class="btn primary" href="./">打开交互教程 →</a>
+        <a class="btn" href="guide.html">文字教程</a>
+        <a class="btn" href="unity-rendering-tutorial.md" download>下载 Markdown</a>
+      </div>
+    </article>
+  </main>
+
+  <div class="tip">
+    <strong>后续扩充约定：</strong>每一篇新的渲染或优化学习记录，均以独立子目录（如 <code>&lt;topic-slug&gt;/index.html</code>）加入本仓库，并同步登记到本页与 <code>README.md</code>；GitHub Pages 会自动发布为 <code>https://kkjusdoit.github.io/unity-rendering-tutorial/&lt;topic-slug&gt;/</code>。
+  </div>
+
+  <footer>
+    托管于 GitHub Pages · kkjusdoit/unity-rendering-tutorial · 全部页面均为单文件/静态资源离线可用
+  </footer>
+</div>
+</body>
+</html>
