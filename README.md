@@ -21,6 +21,14 @@
 - [打开互动报告](https://kkjusdoit.github.io/unity-rendering-tutorial/drawcall-optimization/)
 - 文件位置：[`drawcall-optimization/index.html`](drawcall-optimization/index.html)
 
+### 03 · 绘制调用少了 84%，为什么还会卡？（2026-12-30）
+
+从 PixelFlow 的 19 次改动和 4,435 帧 Android 记录，学习如何分开量化绘制、脚本、托管分配和物理开销。可以切换阴影与本体合批，逐帧检查第 2066 关的长帧，对比三关的 P95 和实显帧率，并下载验收模板。
+
+- [打开零基础互动教材](https://kkjusdoit.github.io/unity-rendering-tutorial/pixelflow-performance/)
+- [直接查看同包真机对照](https://kkjusdoit.github.io/unity-rendering-tutorial/pixelflow-performance/#phone)
+- [离线单页源文件](pixelflow-performance/index.html)
+
 ## 后续新增约定
 
 - 新专题统一放在独立子目录 `<topic-slug>/index.html`（离线自包含、尽量零外部依赖），不覆盖已有专题链接。
