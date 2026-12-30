@@ -104,9 +104,10 @@
         <span>离线交互 · 零外部依赖</span>
       </div>
       <h2><a href="pixelflow-performance/">绘制调用少了 84%，为什么还会卡？</a></h2>
-      <p>从 PixelFlow 的 19 次改动和 4,435 帧真机记录学起。试着分别合并阴影和方块，算一算闭包分配，再点开最慢的一帧，判断新方案值不值得默认开启。</p>
+      <p>PixelFlow 合批后，最慢帧从 170 ms 缩短到 54 ms，超时帧却从 5 帧增至 15 帧。用 4,435 帧真机数据复查这个判断，再拆解 32 批绘制、复现数组池插值错误、比较碰撞体和寻敌成本。</p>
       <div class="actions">
-        <a class="btn indigo" href="pixelflow-performance/">开始学习 →</a>
+        <a class="btn indigo" href="pixelflow-performance/#lab">进阶 · 四个实验 →</a>
+        <a class="btn" href="pixelflow-performance/#frame">入门 · 从一帧学起</a>
         <a class="btn" href="pixelflow-performance/#phone">真机对照实验</a>
         <a class="btn" href="pixelflow-performance/index.html" download="PixelFlow-真机性能实战.html">下载离线单页</a>
       </div>
