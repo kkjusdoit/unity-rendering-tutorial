@@ -30,6 +30,14 @@
 - [直接查看同包真机对照](https://kkjusdoit.github.io/unity-rendering-tutorial/pixelflow-performance/#phone)
 - [离线单页源文件](pixelflow-performance/index.html)
 
+### 04 · 31.65 MiB 的 Unity 工程，怎么拍出一整局？（2026-12-31）
+
+从 StackShoot VisualKit V4.8 的 4,627 个文件入手，分清工程、引擎和视频各自承担的工作。5 个 DLL 解压合计 602 KiB，2,088 张地图经逐文件压缩却净增了 6,093 字节。内含匿名尺寸数据、计算方法与可下载的迁移验收单。
+
+- [打开互动教材](https://kkjusdoit.github.io/unity-rendering-tutorial/unity-recording-kit/) · [入门，从一关学起](https://kkjusdoit.github.io/unity-rendering-tutorial/unity-recording-kit/#start)
+- 进阶实验 · [核算 ZIP 体积](https://kkjusdoit.github.io/unity-rendering-tutorial/unity-recording-kit/#lab) · [检查动态依赖](https://kkjusdoit.github.io/unity-rendering-tutorial/unity-recording-kit/#deps) · [重绑 DLL 脚本](https://kkjusdoit.github.io/unity-rendering-tutorial/unity-recording-kit/#binding) · [变速复拍](https://kkjusdoit.github.io/unity-rendering-tutorial/unity-recording-kit/#clock)
+- [迁移验收单](https://kkjusdoit.github.io/unity-rendering-tutorial/unity-recording-kit/#verify) · [离线单页源文件](unity-recording-kit/index.html)
+
 ## 教材原则
 
 **让新手看得懂，也让有六年开发经验的读者学到能带回项目的东西。**
