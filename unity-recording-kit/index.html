@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="拆开 StackShoot 的 Unity 录屏工具工程。用 2,088 张关卡的实测尺寸练习 ZIP 核算，再复现动态依赖遗漏、DLL 脚本丢失和复拍跳步。">
+<meta name="description" content="实测 StackShoot 棋盘预制体的裁剪。8 个物体全保留，4 个脚本组件只留 1 个。学习功能剔除、动态引用、DLL 重绑与录屏复拍。">
 <title>31.65 MiB 的 Unity 工程，怎么拍出一整局？ · StackShoot 录屏工具实战</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23083038'/%3E%3Cpath d='M5 13 20 5l15 8-15 8z' fill='%23e9c16c'/%3E%3Cpath d='m5 18 15 8 15-8v6l-15 8-15-8z' fill='%2357cbb1'/%3E%3C/svg%3E">
 <style>
@@ -13,14 +13,25 @@
 @media(max-width:760px){body{font-size:15px}.wrap{width:92%}.entry{padding:35px 0}.hero,.grid,.split{grid-template-columns:1fr}.hero{gap:8px;padding:25px 21px;margin-top:14px}.hero h1{margin:12px 0 15px;font-size:clamp(29px,7.65vw,42px)}.hero .actions{margin-top:16px;gap:14px}.hero .btn{font-size:13px;padding:9px 12px}.hero small{margin-top:14px}.hero figure{max-width:360px}.hero figcaption{font-size:12px}.nav{gap:18px}.home{font-size:15px}.home span{font-size:12px}.sub{font-size:15px}.stats{gap:7px}.stats small{font-size:12px}.metric{font-size:clamp(17px,4vw,22px)}.table table,.table tbody,.table tr,.table td{display:block}.table thead{display:none}.table tr{padding:12px 15px;border-bottom:1px solid var(--line)}.table tr:last-child{border:0}.table td{border:0;padding:4px 0}.table td:not(:first-child):before{content:attr(data-col);display:inline-block;margin-right:10px;font-size:12px;color:var(--dim)}.cost{grid-template-columns:110px 1fr 78px;gap:6px}.listcheck label{font-size:14px}.ticks{gap:2px}.ticks div{font-size:11px}.ticks span{font-size:14px}.bar .btn{padding:6px 9px;font-size:13px}.stats>div{padding:10px 7px}h3{font-size:20px}.kicker{font-size:12px}.ticks div{height:60px}.mini{font-size:14px}}
 @media(max-width:380px){.home span{display:none}.hero{padding:22px 16px}.hero .link,.hero .btn{font-size:12px}.hero .actions{gap:10px}.stats{grid-template-columns:1fr}.stats.two{grid-template-columns:1fr 1fr}.cost{grid-template-columns:106px 1fr 74px}.bars{gap:3px}.bars button{font-size:10px}.ticks{gap:1px}.ticks div{font-size:10px}.ticks span{font-size:12px}}
 @media print{.top,button,.btn,.actions,.nav{display:none}body{font-size:10pt;background:white}.wrap{width:100%}.hero,.dark,.card,.grid,.split,.mint,.entry{display:block;background:white;color:var(--ink);padding:8px 0;border:0}.hero *,.dark *{color:var(--ink)!important}.hero figure{display:none}pre{color:black;background:#eee}h2,h3,summary{break-after:avoid}tr,figure,.stats,pre{break-inside:avoid}.ticks div,.flow>div,.dark .stats>div,.dark .result{background:white!important;border:1px solid #aaa}}
+.routesBox{background:white;border:1px solid var(--line);border-radius:14px;padding:20px 24px}
+.routeRow,.railLine{display:flex;align-items:center;gap:14px}.routeRow strong{font-size:15px}.railLine{display:grid;flex:1;gap:10px;grid-template-columns:1fr auto 1fr auto 1fr auto 1fr;text-align:center}
+.railLine span{font-weight:650;padding:10px 4px;border-radius:7px;background:#dff2e9;color:#085346;font-size:15px}.railLine i{font-style:normal;color:#729087}
+.railLine .drop{background:#fff0d8;color:#7a451c}.railLine .new{background:#e1ecff;color:#22488c}
+.routeRow+.routeRow{margin:10px 0 14px}.cutTree{background:#f2f6f4;border-radius:12px;padding:20px 16px;min-width:0}.treeRow{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid #d7e4de;padding:7px 0;font-size:14px}.treeRow span{min-width:0}.treeRow b{font-size:13px;color:#006352;flex-shrink:0}.treeRow.lost span{text-decoration:line-through;color:#5b6d67}.treeRow.lost b{color:#805121}.treeRow.broken b{color:var(--red)}.treeRow:last-child{border-bottom:0;margin-bottom:9px}.treeRow small{font:12px/1.6 var(--mono);display:block}.cutTree .small{font-size:12px}
+#strip .legend{gap:9px 18px}#strip .table td:first-child{width:21%}#strip .table td:nth-child(2){width:37%}
+#strip .table td{font-size:15px;line-height:1.7}#strip .table th{font-size:14px}
+#strip .tag{letter-spacing:0}#treeItems{margin-bottom:8px}#reach .flow b{font-size:13px}
+@media(max-width:1050px){.nav{gap:16px}.nav a{font-size:13px}}
+@media(max-width:760px){.routesBox{padding:14px}.routeRow{display:block}.railLine{gap:3px;grid-template-columns:1fr 12px 1fr 12px 1fr 12px 1fr;margin-top:6px}.railLine span{display:flex;align-items:center;justify-content:center;height:62px;line-height:1.45;font-size:13px;padding:5px 3px;text-wrap:balance;line-break:strict}.railLine i{font-size:12px}#strip .table td:first-child,#strip .table td:nth-child(2){width:auto}#strip .table td:first-child{color:var(--brand)}#stripMode{display:grid;grid-template-columns:1fr 1fr}#stripMode button{font-size:13px;padding:8px 6px}.treeRow small{font-size:11px}.cutTree{padding:15px 12px}.routeRow+.routeRow{margin-top:12px}.routesBox .legend{font-size:12px}}
+@media(max-width:375px){.railLine span{font-size:12px}.railLine{gap:1px}.treeRow small{font-size:10px}.routesBox{padding:10px}#reach .flow>div{gap:6px;padding:9px}}
 </style></head>
 <body id="top"><header class="top"><div class="wrap bar"><a class="home" id="back" href="../notes.html">← 学习合辑 <span>04　录屏工程</span></a><nav class="nav" aria-label="教材目录">
-<a href="#start">入门</a><a href="#lab">算体积</a><a href="#levels">看关卡</a><a href="#deps">找依赖</a><a href="#binding">修引用</a><a href="#clock">验复拍</a><a href="#verify">交付检查</a></nav><button id="offline">下载离线教材 ↓</button></div></header>
+<a href="#strip">剔除规则</a><a href="#start">入门</a><a href="#lab">算体积</a><a href="#levels">看关卡</a><a href="#deps">找依赖</a><a href="#binding">修引用</a><a href="#clock">验复拍</a><a href="#verify">交付检查</a></nav><button id="offline">下载离线教材 ↓</button></div></header>
 <main class="wrap">
 <div class="hero"><div><div class="kicker">UNITY 6　/　STACKSHOOT　·　04</div>
 <h1><em>31.65 MiB</em>的工程，<br>怎么拍出一整局？</h1>
-<p>2,088 张关卡、五个代码库、一套录屏工具，全装在一个 ZIP 里。拆开这份买量工程，看看一只鸭子从点击到出现在 MP4 里，究竟用到了什么。</p>
-<div class="actions"><a class="btn" href="#start">从第一关学起 ↓</a><a class="link" href="#lab">直接做进阶实验 ↘</a></div>
+<p>一套能拍游戏广告的 Unity 工程，没有带上正式主场景，依然能从开局拍到消除。拆开同一个棋盘，看看哪些组件可以拿掉，哪些依赖一定要留。</p>
+<div class="actions"><a class="btn" href="#strip">先看剔除规则 ↓</a><a class="link" href="#prefab">对比剔除前后 ↘</a></div>
 <small>VisualKit V4.8　·　Unity 6000.0.60f1<br>2026.12.31　/　可离线阅读，含实测尺寸数据</small></div>
 <figure><svg viewBox="0 0 460 340" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="录屏工程分层示意。最上方是棋盘画面，中层是关卡和规则，下方是本机 Unity。">
 <defs><linearGradient id="plate" x2="0.9" y2=".7"><stop stop-color="#e3fff0"/><stop offset="1" stop-color="#79d5bd"/></linearGradient>
@@ -40,8 +51,90 @@
 <g fill="#fddea1"><circle cx="281" cy="103" r="3"/><circle cx="276" cy="174" r="3"/><circle cx="283" cy="247" r="3"/></g>
 <g fill="#f0fff8" font-size="17" font-weight="650"><text x="348" y="73">棋盘画面</text><text x="348" y="152">关卡与规则</text><text x="348" y="247">本机引擎</text></g>
 <g fill="#b0dad2" font-size="13"><text x="348" y="96">模型 · 材质</text><text x="348" y="175">数据 · DLL</text><text x="348" y="270">Unity 编辑器</text></g></svg><figcaption>上两层的代码和素材随包交付，底层由本机提供</figcaption></figure></div>
+<section id="strip" class="entry">
+<div class="kicker">核心原理　/　工程剔除规则</div>
+<h2>不带正式主场景，谁来处理这次点击？</h2>
+<p class="sub">录制一局需要读取地图、上阵、射击、消除和画面输出。<strong>从这些动作往回找，保留它们用到的代码和资源。要拿掉一个模块，先查还有谁在调用它，剩下的职责由谁接手。</strong></p>
+<div class="routesBox">
+<div class="routeRow"><strong>正式游戏</strong><div class="railLine"><span class="drop">主场景入口</span><i>→</i><span>玩法规则</span><i>→</i><span>棋盘表现</span><i>→</i><span class="drop">正式结算流程</span></div></div>
+<div class="routeRow"><strong>录屏工具</strong><div class="railLine"><span class="new">独立录屏入口</span><i>→</i><span>玩法规则</span><i>→</i><span>棋盘表现</span><i>→</i><span class="new">录制游戏窗口</span></div></div>
+<div class="legend small"><span><i style="background:#e8af69"></i>不接入录屏</span><span><i style="background:#2c8876"></i>两边共用</span><span><i style="background:#638bc8"></i>录屏专用</span><span>功能对照，箭头表示主要工作顺序</span></div>
+</div>
+<p class="gap">导出器从一个独立的工程目录开始，按清单把需要的内容装进去。<b>没有选中的模块从一开始就不会被复制。</b> 对于选中资源里仍挂着的正式组件，再在交付副本里定点移除。原工程保留完整。</p>
+<p class="mini"><b>先区分两件事。</b> 剔除决定哪些内容随包交付，ZIP 压缩决定这批文件传输时占多少字节。要衡量剔除节省了多少，必须用相同压缩设置比较剔除前后的两份包。</p>
+<div class="table gap"><table><thead><tr><th>判断规则</th><th>这次怎么处理</th><th>判断依据</th></tr></thead><tbody>
+<tr><td>① 保留共用能力</td><td>沿用玩法、表现、资源访问三个 DLL，也保留模板、模型和材质。</td><td>没有玩法规则，点击就无法判定。没有表现组件，规则能跑也看不到结果。</td></tr>
+<tr><td>② 替换仍需要的职责</td><td>录屏场景接管开局，独立相机接管构图，编辑器加载器按地址找本地资源。</td><td>需要的是可用的关卡和画面。原先负责组织它们的大厅、正式场景和资源加载入口可以换掉。</td></tr>
+<tr><td>③ 排除仅正式版需要的入口</td><td>不带正式主场景及其控制链。独立工具不编入正式关序编辑按钮。</td><td>拍片不写正式进度、不需要正式结算。即使把按钮隐藏，启动时仍调用正式系统也算没切干净。</td></tr>
+<tr><td>④ 补齐动态依赖</td><td>显式加入冰块、管道、字体等资源，另枚举全部关卡文件。</td><td>按名字或关卡号加载的资源可能没有直接引用。只看第一关画面会误删。</td></tr>
+<tr><td>⑤ 交给运行环境</td><td>保留项目版本、包清单与锁文件。Unity 编辑器由本机安装，依赖包由包管理器准备。</td><td>这些能力仍然需要。可以不随 ZIP 携带的前提是，接收方拿得到兼容版本。</td></tr>
+</tbody></table></div>
+<h3 class="space" id="prefab">看一个真实文件，8 个物体为什么一个也没删？</h3>
+<p class="sub">棋盘预制体（Prefab）像一份搭好的场景模板。物体给出挂点，Transform 决定位置和层级，脚本组件决定行为。项目要移走正式控制逻辑，还需要沿用原来的棋盘、角色、子弹和特效位置。</p>
+<div class="card">
+<div class="spread"><span class="tag">V4.8　·　源文件与交付副本对照</span><span class="small">GamePlayMap.prefab</span></div>
+<div class="stats"><div><small>场景物体</small><b class="metric">8 → 8</b></div><div><small>Transform</small><b class="metric">8 → 8</b></div><div><small>脚本组件</small><b class="metric">4 → 1</b></div></div>
+<div class="tabs" id="stripMode"><button>源工程</button><button>只去掉源码</button><button>误删整棵棋盘</button><button>交付副本</button></div>
+<div class="grid gap">
+<div class="cutTree"><h4>棋盘副本里还剩什么？</h4>
+<div id="treeItems"></div><p class="small">三项控制组件与一项视觉组件均按原文件核对。中间两个选项为教学反例。</p></div>
+<div class="dark"><span class="tag" id="modeTag"></span><h3 class="gap" id="modeTitle"></h3><p id="modeReason"></p>
+<div class="result" id="modeTest" aria-live="polite"></div></div>
+</div>
+</div>
+<details class="card"><summary>为什么移走特效池控制器，特效挂点还能留下？</summary>
+<p><code>GamePlayEffectPool</code> 是一段组织特效的逻辑，<code>EffectRoot</code> 是摆放特效的物体。它们可以分别处理。导出器保留的 <code>StackShootGameplayVisuals</code> 仍持有特效、炮位和子弹等视觉引用。</p>
+<p>录屏启动时，<code>CaptureSession</code> 用模板实例取出视觉组件，检查绑定，创建 <code>StackShootBoardView</code> 并挂到原棋盘根节点，再接入独立模型、相机与时钟。这里验证的是挂点和引用保留。特效实际是否播放正确，还要用对应机关关卡检查。</p></details>
+<details class="card"><summary>看剔除算法 · 为什么一个组件要删两处，还要再重绑一次？</summary>
+<p>文本序列化的 Unity 文件里，组件有自己的数据段，所属物体的组件列表还保存了一条指向它的引用。只删数据段会留下悬空引用，只删列表项可能留下孤立数据。下面是简化示例，数字为教学值。</p>
+<pre>物体的组件列表                 文件中对应的数据段
+- component: {fileID: 41}  →  &amp;41  Transform            保留
+- component: {fileID: 52}  →  &amp;52  正式控制脚本          两边一起移除
+- component: {fileID: 63}  →  &amp;63  视觉组件             保留并改脚本引用</pre>
+<p><b>这里有两种不同的编号。</b> 上面的 63 指向这个 Prefab 内的一份组件实例。实例里的 <code>m_Script</code> 另有一组文件与对象标识，指向组件的代码类型。把代码搬入 DLL 后，实例 63 可以不动，类型引用要换。<a href="#binding">试一次只改 GUID 的错误修法 ↓</a></p>
+<pre>// 对应 BoardOnly 和 Assemble，省略文件读写
+for each 正式控制脚本 in 指定的三个类型
+    用脚本 GUID 在副本中唯一定位组件段
+    取出组件实例编号，核对物体列表中的引用
+    找不到、存在歧义或结构异常时停止导出
+    从副本删除组件段和对应列表项
+把其余需要迁移的脚本引用重绑到目标 DLL</pre>
+<p>实际导出器要求文本序列化，按三种已知脚本的 GUID 定位。若要迁移到嵌套 Prefab、变体或有额外引用的工程，还要检查其他对象是否引用这些实例，以及覆盖项和事件绑定。不能对所有文件盲目替换编号。</p></details>
+<details class="card"><summary>展开复核结果 · 确定删了三个组件，有没有把视觉数据一起改了？</summary>
+<p>对照买量分支 V4.8 对应的源文件与分发 ZIP 中相同路径的副本。按本地对象编号逐段比较，原文件 20 个序列化对象段，副本 17 个。少了 3 个脚本组件段，没有新增段。8 个 Transform 的文本逐段相同。</p>
+<p>保留下来的 17 段中有 2 段变化。一处是所属物体的组件列表少了 3 项，另一处是视觉组件的脚本引用转到表现 DLL。排除 <code>m_Script</code> 这一行，视觉组件其余内容一致。该组件之外的资产仍需独立验证。</p>
+<p class="note">去重后的 12 个非脚本外部资源标识（GUID）全部保留。它说明剔除的是控制职责。不能拿 4 → 1 推断“整个项目小了 75%”，也不能据此推断运行内存或帧率。</p>
+<button id="prefabCSV" class="gap">下载 Prefab 对照表 CSV ↓</button></details>
+
+<h3 class="space">对一项资源做决定，把这三条路都查完</h3>
+<p class="sub">假设要删一张贴图。正式控制组件以前用它，保留的材质可能也用它，特殊机关还可能按路径加载它。把下面的勾逐个去掉，观察它什么时候才成为剔除候选。</p>
+<div class="grid" id="reach">
+<div class="card"><span class="tag mock">共享贴图　·　教学模拟</span>
+<div class="listcheck gap" id="uses">
+<label><input type="checkbox" checked><span>正式控制组件 → 贴图<br><small>这条引用只属于将被移除的组件</small></span></label>
+<label><input type="checkbox" checked><span>保留的棋盘 → 材质 → 贴图<br><small>一条经过材质的间接依赖</small></span></label>
+<label><input type="checkbox" checked><span>特殊机关按名称加载 → 贴图<br><small>运行时才能看到的用途</small></span></label>
+</div>
+<div class="row"><button id="stripOnly">仅移除正式组件</button><button id="dynamicOnly">只剩动态用途</button><button id="noUses">三条都断开</button></div></div>
+<div class="dark"><h3>这张贴图能随控制器一起去掉吗？</h3><div class="flow" id="paths"></div><div class="result" id="reachable" aria-live="polite"></div><p class="small gap">只模拟图中的三条路径。实际检查还要包括其他交付入口、序列化回调、反射、地址表和按需资源。</p></div></div>
+<p class="note"><b>还有一次容易漏掉的复查。</b> 本项目先从原模板收集资源，再清理副本里的组件。收集完成的文件名单不会自动缩短。换一个项目，若某张贴图的唯一引用刚被删掉，它仍可能随旧清单出包。应从最终副本重新找依赖，再合并动态清单，最后才列出剔除候选。</p>
+<details class="card"><summary>给开发者的判断公式 · 一条引用从哪里来，比它出现几次更重要</summary>
+<p>从录屏场景、编辑工具、网页导出等实际需要的入口出发，沿引用一直追到没有新对象。这个过程叫求依赖的传递闭包。按名称加载的材质也可能继续引用贴图，所以动态资源也要作为起点往下追。</p>
+<pre>起点 = 保留的入口 ∪ 动态加载资源 ∪ 明确随包交付的文件
+必需项 = 起点及其全部直接、间接依赖
+随包项 = 必需项中应由本工程提供的部分
+剔除候选 = 原有文件 − 随包项 − 仍待确认的文件</pre>
+<p>这是迁移时的审查方法。项目导出器实际分开处理程序集、Unity 资源和外部模板。包管理器提供的内容需要版本清单，第三方字体可能另有授权文件。任何无法解释的引用都先保留并调查。</p>
+<p><b>一个常见误判</b>　两个功能都引用同一张 2 MiB 的贴图。删掉其中一个功能，只要另一个仍要用，这张贴图带来的节省就是 0 字节。计算净收益要比较两份交付物，不能把每个功能显示的依赖大小直接相加。</p></details>
+<details class="card"><summary>代码怎么剔除？三个库直接用，两个库单独编译</summary>
+<p><b>按程序集选择。</b> 开发工程提供 Assets、Gameplay、Presentation 三个编译好的模块。另起一个临时 Unity 工程编译 Levels 与 Recording.Editor。后者只收录屏、关卡编辑、草稿预览和网页导出等列入清单的源文件，交付给同事的是编译结果。</p>
+<p><b>按编译条件换入口。</b> 独立编译时定义 <code>STACKSHOOT_KIT</code>。同一个“试跑”按钮在工具里走 <code>CaptureWindow.Launch()</code>，正式工程则进入主场景。<code>#if !STACKSHOOT_KIT</code> 保护的关序按钮不会编入工具。宏只作用于参与这次编译的源码，不会重写已经编好的三个库。</p>
+<p><b>按用途换资源加载方式。</b> KitAssets 把逻辑地址映射到本地资源或关卡目录，再由 <code>AssetDatabase.LoadAssetAtPath</code> 读取。项目包清单仍然声明 Addressables。换掉某条加载路径，不能直接推出整个依赖包都可移除。</p>
+<p class="note">这套做法控制交付工程选择哪些程序集、编译哪些文件和复制哪些资源。没有做逐方法可达性分析。Unity 构建播放器时的代码剥离、相机视锥剔除和 ZIP 压缩是各自独立的机制。</p></details>
+<p class="gap mini"><b>下一步</b>　<a href="#start">顺着一次点击看独立入口</a>　·　<a href="#deps">复现首关通过、换关失败</a>　·　<a href="#verify">下载迁移验收单</a></p>
+</section>
 <section id="start" class="entry"><div class="kicker">01　/　入门　·　一次点击是怎样被录下的</div>
-<h2>如果只保留拍摄需要的东西，你会带上什么？</h2>
+<h2>从一只鸭子到一段 MP4，谁在工作？</h2>
 <p class="sub">买量同事需要用游戏制作广告素材。他要换颜色、改镜头、把同一段操作再拍一遍。先猜一猜，解压这个 ZIP，下面哪一样最占空间？</p>
 <div class="grid"><div class="card"><div id="guess" class="choice"><button>2,088 张地图，数量最多</button><button>5 个 DLL，负责规则、绘制和编辑</button><button>一份带图的 HTML 操作教程</button></div><div id="answer" class="result" aria-live="polite">先选一项，看三个候选的解压尺寸。</div></div>
 <div class="mint"><h3>第一关只有 768 字节</h3><p>主线第 1 关的地图文件可以小到只有几段文字的大小。它告诉程序怎样摆放方块、每只鸭子带多少弹药。模型、材质和特效由不同关卡反复使用。</p><p>同一关换一个镜头，就能拍出另一段视频。交付工程中没有独立的 MP4 文件，按下录制后才生成成片。</p></div></div>
@@ -134,10 +227,10 @@ var files = AssetDatabase
     .Where(p =&gt; p.StartsWith("Assets/"))
     .ToHashSet();
 files.UnionWith(allLevelFiles);</pre><p class="mini">只复制 Assets 下的文件。Packages 依赖由清单和锁文件解决，原资源的 .meta 也要跟随，才能维持已有引用。</p></div>
-<div class="card"><h3>怎么切断正式游戏的依赖？</h3>
-<p>导出器的 BoardOnly 在 <b>棋盘副本</b> 中移除主场景的地图、地图物件和特效池控制组件，保留视觉模板。CaptureSession 自己创建独立模型与相机，再把视觉资源绑定到棋盘。</p>
-<p>这里有个容易漏掉的顺序。原工程先收集依赖，再改副本。因此一部分只被已移除组件引用的资源仍可能在包里。若还要压体积，可以对最终副本重新分析引用，再与动态加载清单合并。</p>
-<p class="note">这是一个保留功能的导出方案。没有做过逐文件剔除实验，无法证明当前 ZIP 已达到最小体积。</p></div></div>
+<div class="card"><h3>用两份名单复查动态资源</h3>
+<p><b>第一份是收进工程的资源。</b> 记录每项的来源，例如棋盘材质引用、特效清单、目录枚举或包管理器。找不到来源时先标记待查。</p>
+<p><b>第二份是运行时请求的资源。</b> 在开发用副本里，分别跑普通、冰块、管道和中文提示样例。记录请求路径、目标类型与是否成功。把逻辑地址先还原成资产路径，再与第一份名单对照。</p>
+<p class="note">运行时要用却没收进来的，优先查缺失。收进来却没被这轮测试用到的，可能只是这轮没触发。<a href="#reach">回到共享贴图实验</a>。</p></div></div>
 <details class="card"><summary>另一个容易漏测的边界 · 25 层可以录，为什么单关试玩被拒？</summary>
 <p>录屏允许剪辑在几秒后结束。工具通过 <code>STACKSHOOT_KIT</code> 重新编译关卡读取模块，独立录屏允许最多 25 层和弹量暂未配平的样例。V4.8 的单关网页仍要求 1–16 层、逐色配平，最后 HTML 还要在 5 MiB 以内。</p>
 <p>验收时准备一张 16 层配平图作为对照，再只改一个条件，分别增加一层或让某个颜色多一发。检查录屏、正式关卡读取与网页导出三个入口各自的边界。即使总弹量配平，也需要另测能否通关。</p></details>
@@ -219,7 +312,7 @@ while (running &amp;&amp; remainder &gt;= tickSeconds) {
 <details class="card" id="evidence"><summary>数据来源、精度与验证范围</summary>
 <p><strong>实测对象</strong>　StackShoot VisualKit V4.8 最终录屏工具分发 ZIP。按字节读取中央目录并检查归档完整性。共 4,627 个文件，含 5 个独立 DLL、1 个 Unity 场景、6 个操作示例，未包含独立 .cs 或 .mp4 文件。统计针对外层归档，内嵌样例包按单个文件计入。</p>
 <p><strong>可复核数据</strong>　体积账本和分关卡集的 2,088 对原始及压缩尺寸直接嵌入本页。主线 1,386 张、额外 602 张、高难 100 张。尺寸已匿名并排序。1 KiB = 1,024 字节，1 MiB = 1,048,576 字节。所有汇总先加整数再舍入。若样本数为偶数，中位数取中间两项的均值。</p>
-<p><strong>历史证据</strong>　V4.7 留档中有 25 层未配平样例的 1080 × 1920、30 FPS 短片。V4.8 的网页导出记录包含 16 层配平通过、超层及单色多一发被拦截。上述样例不能证明所有关卡都能通关，也不能代表其他平台表现。</p>
+<p><strong>历史证据</strong>　V4.7 留档中有 25 层未配平样例的 1080 × 1920、30 FPS 短片。V4.8 的网页导出记录包含 16 层配平通过、超层及单色多一发被拦截。棋盘组件对照另取同版本源工程和最终 ZIP 内的 GamePlayMap.prefab 逐段核验，未运行删错组件的两个假设场景。上述样例不能证明所有关卡都能通关，也不能代表其他平台表现。</p>
 <p><strong>教学边界</strong>　按实测条目估算文件拆分。依赖图、标识、动作和代码均为讲解用简化示例。编写本页时未重跑 Unity、未生成精简版工程，也未测首次导入、峰值内存或真实投放效果。公开教材不附项目源码、关卡、媒体或可执行插件。</p>
 <div class="row gap"><button id="allData">下载全部尺寸数据 JSON</button></div>
 </details>
@@ -328,12 +421,36 @@ function timeLab(){
 }
 ['#speed','#fps','#timing'].forEach(s=>$(s).onchange=timeLab);
 $('#counter').onclick=()=>{$('#speed').value='1';$('#fps').value='30';$('#timing').value='end';timeLab()};$('#correct').onclick=()=>{$('#timing').value='step';timeLab()};timeLab();
-const tests=['记录版本与基线。列出 Unity、渲染管线、Recorder、关卡、规则和期望结果。','在新目录打开最终 ZIP。记录依赖准备时间和磁盘增量，检查缺失组件及类型。','跑首关和两种特殊机关。覆盖中文、不同画幅、底排、点击命中和特效。','各做一次有效和无效操作。检查正式进度、体力、奖励与统计未被写入。','同一记录用 30 / 60 FPS、1× / 2× 重放。核对首个差异步、事件顺序和终态。','换镜头和配色再拍。验手势对位、视频首尾、分辨率、帧率及方案快照。','更换地图和射击间隔，确认错配能被拒绝。另测中途取消后重新录制。','由第二个人恢复预设、媒体和操作。标明未验平台，检查授权及交付内容。'];
+const prefabRows=[["序列化对象段", 20, 17], ["GameObject", 8, 8], ["Transform", 8, 8], ["脚本组件", 4, 1], ["物体列表的组件项", 12, 9], ["去重的非脚本外部资源 GUID", 12, 12], ["GamePlayMap 脚本组件", 1, 0], ["GamePlayMapItems 脚本组件", 1, 0], ["GamePlayEffectPool 脚本组件", 1, 0]];
+$('#prefabCSV').onclick=()=>csv('录屏工程-棋盘剔除对照',[['GamePlayMap.prefab','源工程','V4.8 交付副本'],...prefabRows]);
+const tree=[['物体与位置层级','8 GameObject / 8 Transform'],['地图流程控制','GamePlayMap'],['地图物件管理','GamePlayMapItems'],['特效池管理','GamePlayEffectPool'],['棋盘视觉绑定','StackShootGameplayVisuals']];
+const scenarios=[
+ ['源文件实测','四个脚本，各有自己的职责','同一个物体上挂着三个正式控制组件和一个视觉组件。它们可以独立拆分。先找出谁在提供位置、模板和材质引用。','如果只把源码排除在包外，模板中已有的引用会怎样？',['保留','源脚本','源脚本','源脚本','源脚本']],
+ ['反例模拟','不复制脚本，旧引用还在','假设仅仅跳过 .cs 文件，既没有移除原控制组件，也没有重绑保留的视觉组件。Prefab 仍然按旧脚本文件的标识去找它们。','四个旧引用都没有对应的源脚本。即使 DLL 中已经有视觉类型，原引用也不会自行指过去。',['保留','旧引用','旧引用','旧引用','旧引用']],
+ ['反例模拟','删掉整个模板，画面失去挂点','规则库可能还会计算命中。但录屏入口要实例化棋盘模板，再从里面取出视觉绑定。把整棵棋盘一起删掉，在加载模板时就会失败。','要去掉的是组织正式场景的组件。模板中的位置层级和视觉数据仍由录屏入口使用。',['已移除','已移除','已移除','已移除','已移除']],
+ ['交付副本实测','三项移除，一项重绑','副本中移除三个控制组件及各自在物体组件列表里的引用。视觉组件保留原有字段，脚本引用改指表现 DLL。录屏入口负责创建模型、相机和棋盘。','物体和位置层级完整，12 个非脚本外部资源标识全部保留。剔除了一段控制流程，画面的资源需求仍在。',['保留','已移除','已移除','已移除','已重绑']]
+];
+choices('#stripMode',i=>{
+ const [tag,title,reason,check,states]=scenarios[i];
+ set('#modeTag',tag);set('#modeTitle',title);set('#modeReason',reason);result('#modeTest',check,i===1||i===2);
+ $('#treeItems').innerHTML=tree.map(([name,cls],k)=>'<div class="treeRow '+(states[k]==='已移除'?'lost':states[k]==='旧引用'?'broken':'')+'"><span>'+name+'<small>'+cls+'</small></span><b>'+states[k]+'</b></div>').join('');
+},3);
+const uses=list('#uses input');
+function reachability(){
+ const [a,b,c]=uses.map(el=>el.checked);
+ $('#paths').innerHTML=['原控制组件','保留的材质','按名称加载'].map((n,i)=>'<div class="'+(uses[i].checked?'':'off')+'"><span>'+n+'</span><b>'+(uses[i].checked?'仍需要':'路径已断开')+'</b></div>').join('');
+ const msg=b?'保留。棋盘仍在用这份材质，沿材质能找到贴图。即使去掉正式组件，贴图也省不下来。':c?'保留。特殊机关按名称取图。只扫描静态引用可能漏掉这项，必须显式收集。':a?'暂时保留。先移除正式组件和相应引用，再对最终副本重新检查。':'列为候选。已知路径都断开了。还需检查未覆盖的加载方式，在副本中移出并跑回归后再决定。';
+ result('#reachable',msg,!b&&!c&&!a)
+}
+uses.forEach(b=>b.onchange=reachability);
+function pickUses(arr){uses.forEach((b,i)=>b.checked=arr[i]);reachability()}
+$('#stripOnly').onclick=()=>pickUses([false,true,true]);$('#dynamicOnly').onclick=()=>pickUses([false,false,true]);$('#noUses').onclick=()=>pickUses([false,false,false]);reachability();
+const tests=['记录版本与基线。列出 Unity、渲染管线、Recorder、关卡、规则和期望结果。','明确剔除范围。逐项列出要移除的入口、仍然需要的职责和对应的接管模块。','从最终副本复查静态引用与动态加载清单，确认共享资源、回调、关卡和特效没有遗漏。','在新目录打开最终 ZIP。记录依赖准备时间和磁盘增量，检查缺失组件及类型。','跑首关和两种特殊机关。覆盖中文、不同画幅、底排、点击命中和特效。','各做一次有效和无效操作。检查正式进度、体力、奖励与统计未被写入。','同一记录用 30 / 60 FPS、1× / 2× 重放。核对首个差异步、事件顺序和终态。','换镜头和配色再拍。验手势对位、视频首尾、分辨率、帧率及方案快照。','更换地图和射击间隔，确认错配能被拒绝。另测中途取消后重新录制。','由第二个人恢复预设、媒体和操作。标明未验平台，检查授权及交付内容。'];
 $('#checks').innerHTML=tests.map((r,i)=>'<label><input type="checkbox"><span>'+(i+1)+'　'+r+'</span></label>').join('');
 const checked=list('#checks input');
 function count(){set('#pass',checked.filter(b=>b.checked).length+' / '+tests.length+' 项')}
 checked.forEach(b=>b.onchange=count);count();$('#clear').onclick=()=>{checked.forEach(b=>b.checked=false);count()};
-$('#report').onclick=()=>download('录屏工程-迁移验收单.md','# 录屏工程迁移验收单\n\n项目与版本　____\n\n交付文件与复测人　____\n\n'+tests.map((r,i)=>'- ['+(checked[i].checked?'x':' ')+'] '+r+'\n  - 证据与未测项　____').join('\n\n')+'\n','text/markdown');
+$('#report').onclick=()=>download('录屏工程-迁移验收单.md','# 录屏工程迁移验收单\n\n项目与版本　____\n\n交付文件与复测人　____\n\n## 剔除决策记录\n\n| 候选项 | 原有用途 | 保留入口与动态依赖 | 接管方 | 最终决定 | 验证结果 |\n|---|---|---|---|---|---|\n| | | | | | |\n\n## 复测\n\n'+tests.map((r,i)=>'- ['+(checked[i].checked?'x':' ')+'] '+r+'\n  - 证据与未测项　____').join('\n\n')+'\n','text/markdown');
 choices('#last',i=>result('#lastResult',['视频无法唯一还原触发时机、目标 ID 和规则。','操作文件能描述动作，还要拿到对应的镜头、配色和媒体。','对。要继续复拍，请同时验证操作兼容、方案可还原和素材可用。'][i],i!==2));
 list('table').forEach(t=>{const cols=Array.from(t.querySelectorAll('th'),e=>e.textContent);t.querySelectorAll('tbody tr').forEach(r=>Array.from(r.cells).forEach((c,i)=>c.dataset.col=cols[i]))});
 const nav=list('nav a'),sections=nav.map(a=>$(a.hash));
