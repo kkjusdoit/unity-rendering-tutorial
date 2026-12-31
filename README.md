@@ -39,6 +39,14 @@
 - 进阶实验 · [核算 ZIP 体积](https://kkjusdoit.github.io/unity-rendering-tutorial/unity-recording-kit/#lab) · [检查动态依赖](https://kkjusdoit.github.io/unity-rendering-tutorial/unity-recording-kit/#deps) · [重绑 DLL 脚本](https://kkjusdoit.github.io/unity-rendering-tutorial/unity-recording-kit/#binding) · [变速复拍](https://kkjusdoit.github.io/unity-rendering-tutorial/unity-recording-kit/#clock)
 - [迁移验收单](https://kkjusdoit.github.io/unity-rendering-tutorial/unity-recording-kit/#verify) · [离线单页源文件](unity-recording-kit/index.html)
 
+### 05 · 真机只跑 17 帧，为什么优化前先改了两行构建参数？（2026-12-31）
+
+基于 SM-G9600（骁龙 845 / Adreno 630）三轮构建（Build 65 → 66 → 69）实测，完整复盘 StackShoot 从 17 FPS 假 CPU 瓶颈到全线 59–60 满帧的全链路优化：拆穿 `AllowDebugging | EnableDeepProfilingSupport` 与 `OptimizeSize` 造成的 6 倍 IL2CPP 失真；同包 GM 开关 A/B 量化行主序屏外剔除、停止隐藏旧炮口粒子模拟与无效点击早退；深入 FP16 着色器 Lagrange 叉积法、静态 GPR 寄存器拆分、`shader_feature` 裁剪坑，以及用 `Animation.Sample()` 彻底清零 `FindRelativeTransformWithPath`。内含 FP16 实时精度模拟器、频率归一化 GPU 试算器、避坑记录与可下载实测 CSV。
+
+- [打开互动教材](https://kkjusdoit.github.io/unity-rendering-tutorial/stackshoot-performance/) · [假瓶颈排雷](https://kkjusdoit.github.io/unity-rendering-tutorial/stackshoot-performance/#trap) · [P1 同包 A/B 拆解](https://kkjusdoit.github.io/unity-rendering-tutorial/stackshoot-performance/#p1)
+- 进阶实验 · [FP16 GGX 精度模拟器](https://kkjusdoit.github.io/unity-rendering-tutorial/stackshoot-performance/#shader) · [96 鸭子骨骼查表清零](https://kkjusdoit.github.io/unity-rendering-tutorial/stackshoot-performance/#anim) · [三轮总表与 GPU 归一化](https://kkjusdoit.github.io/unity-rendering-tutorial/stackshoot-performance/#scoreboard)
+- [真实踩坑与上线验收单](https://kkjusdoit.github.io/unity-rendering-tutorial/stackshoot-performance/#pitfalls) · [离线单页源文件](stackshoot-performance/index.html)
+
 ## 教材原则
 
 **让新手看得懂，也让有六年开发经验的读者学到能带回项目的东西。**

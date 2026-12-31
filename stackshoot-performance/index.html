@@ -1,0 +1,1099 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="骁龙 845 真机三轮构建实测：拆解测试包构建失真 6 倍陷阱、屏外行剔除、停止隐藏旧粒子模拟、FP16 着色器 Lagrange 叉积法与 Animation.Sample 消灭 100% 骨骼查表。">
+<title>真机只跑 17 帧，为什么优化前先改了两行构建参数？ · StackShoot 真机 CPU/GPU 全链路实战</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%230d3039'/%3E%3Cpath d='M8 28L16 18l7 5 9-12' fill='none' stroke='%2357cbb1' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='32' cy='11' r='3.5' fill='%23ffdb83'/%3E%3C/svg%3E">
+<style>
+:root{
+  --ink:#142f39;--dim:#516971;--body:#304951;--bg:#f5f7f5;--paper:#ffffff;
+  --line:#d4e0dd;--brand:#006655;--brand-2:#12806d;--pale:#e1f3ea;
+  --indigo:#4338ca;--indigo-soft:#eef2ff;--warm:#fff1d8;--amber:#9a5410;
+  --red:#b13a1f;--red-soft:#ffebdf;--night:#0d3039;--night-2:#163e48;
+  --mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:86px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--body);font:16px/1.78 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+a{color:var(--brand);text-underline-offset:4px}
+p,h1,h2,h3,h4,figure,ul,ol,pre{margin:0}
+p+p,li+li{margin-top:10px}
+h1,h2,h3,h4,strong,b,summary{color:var(--ink)}
+h1,h2,h3,h4{line-height:1.28;letter-spacing:-.024em}
+h2{font-size:clamp(26px,3.1vw,40px);margin:8px 0 12px;text-wrap:balance}
+h3{font-size:21px;margin:0 0 11px}
+h4{font-size:17px;margin-bottom:8px}
+ul,ol{padding-left:1.3em}
+li::marker{color:var(--brand);font-weight:700}
+button,select,input{font:inherit;color:inherit;min-width:0;max-width:100%;accent-color:var(--brand)}
+button,.btn{background:#fff;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;border-radius:9px;border:1px solid #b6cdc6;padding:9px 14px;font-size:14px;line-height:1.45;font-weight:620;text-decoration:none;color:var(--ink);transition:border-color .15s,background .15s,color .15s}
+button:hover,.btn:hover{border-color:var(--brand);color:var(--brand)}
+.primary,button[aria-pressed=true],.primary:hover{background:var(--brand);border-color:var(--brand);color:#fff}
+.indigo-btn{background:var(--indigo);border-color:var(--indigo);color:#fff}
+.indigo-btn:hover{background:#3730a3;color:#fff}
+a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #df8530;outline-offset:3px}
+code,pre,.mono,.kicker,.value,.tag,.metric{font-family:var(--mono)}
+code{font-size:.87em;color:#00594d;background:#e5f2ed;padding:2px 5px;border-radius:4px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--night);color:#def7eb;border-radius:12px;padding:16px 18px;font-size:13px;line-height:1.7;margin:14px 0;tab-size:2}
+pre .hi{color:#ffdb83}
+pre .ok{color:#80f2c8}
+pre .bad{color:#ff9f87}
+
+.wrap{width:min(1140px,92%);margin:auto}
+.row,.actions,.nav,.bar,.home,.spread{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.spread,.bar{justify-content:space-between}
+.top{background:#f5f7f5f5;backdrop-filter:blur(10px);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10}
+.bar{min-height:66px}
+.home{color:var(--ink);font-weight:720;text-decoration:none}
+.home span{color:var(--dim);font-weight:450;font-size:14px}
+.nav{gap:20px;font-size:14px;white-space:nowrap}
+.nav a{text-decoration:none;color:var(--body);font-weight:560}
+.nav a:hover,.nav .on{text-decoration:underline;text-underline-offset:7px;text-decoration-thickness:2px;color:var(--brand)}
+.tag{font-size:12px;border-radius:6px;background:var(--pale);color:var(--brand);padding:3px 9px;font-weight:700;display:inline-flex;align-items:center;gap:5px}
+.tag.warn{background:var(--warm);color:var(--amber)}
+.tag.indigo{background:var(--indigo-soft);color:var(--indigo)}
+.tag.bad{background:var(--red-soft);color:var(--red)}
+
+.hero{display:grid;grid-template-columns:1.18fr 1fr;align-items:center;margin:28px 0 18px;gap:22px;padding:clamp(28px,4.2vw,54px);border-radius:22px;background:radial-gradient(ellipse at 85% 28%,#1c5659,transparent 56%),linear-gradient(145deg,#0d3039,#09232a);color:#dfedea;overflow:hidden}
+.kicker{color:var(--brand);font-weight:720;letter-spacing:1.2px;font-size:12.5px;text-transform:uppercase}
+.hero .kicker{color:#8ce0cb}
+.hero h1{font-size:clamp(30px,3.8vw,48px);line-height:1.2;letter-spacing:-.04em;color:#fff;margin:16px 0}
+.hero h1 em{color:#ffdb83;font-family:var(--mono);font-style:normal;font-weight:780}
+.hero p{font-size:16.5px;max-width:34em;color:#cfe4e0}
+.hero .actions{margin-top:24px;gap:14px}
+.hero .btn{background:#ffdb83;color:#102f34;border-color:#ffdb83;padding:10px 18px;font-weight:700}
+.hero .btn:hover{background:#ffd060;color:#0b2327}
+.hero .link{color:#fff;font-size:14px;font-weight:600;text-decoration:underline}
+.hero small{display:block;color:#9fc6c0;margin-top:18px;font-size:13px;line-height:1.65}
+.hero-viz{background:#113942;border:1px solid #265963;border-radius:16px;padding:18px 20px}
+.hero-viz .title{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:#9cd5ca;margin-bottom:12px}
+.step-bars{display:grid;gap:11px}
+.sbar{display:grid;gap:4px}
+.sbar-head{display:flex;justify-content:space-between;font-size:13px;color:#e6f6f3}
+.sbar-head b{color:#ffdb83;font-family:var(--mono)}
+.sbar-track{height:12px;border-radius:6px;background:#0a242b;overflow:hidden;position:relative}
+.sbar-fill{height:100%;border-radius:6px;transition:width .35s ease}
+.sbar-sub{font-size:11.5px;color:#98c4be;font-family:var(--mono)}
+
+.entry{padding:46px 0;border-bottom:1px solid var(--line)}
+.entry:first-of-type{padding-top:22px}
+.sub{font-size:16.5px;color:var(--dim);max-width:58em;margin-bottom:22px}
+.grid,.three,.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.split{grid-template-columns:minmax(0,1.18fr) minmax(0,1fr)}
+.card,.mint,.dark{border:1px solid var(--line);background:#fff;border-radius:16px;padding:clamp(18px,2.2vw,26px);min-width:0}
+.mint{background:#e7f3ed;border-color:#cde3d7}
+.dark{background:var(--night);color:#deefeb;border:0}
+.dark h3,.dark h4,.dark strong,.dark .metric{color:#fff}
+.dark .small,.dark small{color:#b0d0cb}
+.dark .tag{background:#214a52;color:#9cecd8}
+.dark code{background:#1f444b;color:#ffe29d}
+.dark pre{background:#08222a}
+.gap{margin-top:16px}
+.space{margin-top:30px}
+small,.small{font-size:13px;line-height:1.65;color:var(--dim)}
+.note,.result{border-radius:10px;padding:14px 17px;font-size:14.5px;background:var(--pale);color:#095349;margin-top:14px}
+.note{background:var(--warm);color:#704817}
+.result.bad{background:var(--red-soft);color:var(--red)}
+.dark .result{background:#154a45;color:#c9ffdf}
+.dark .result.bad{background:#5c3329;color:#ffded2}
+.dark .note{background:#473619;color:#ffe7b5}
+.result strong,.note strong{color:inherit}
+
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.stats.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.stats.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.stats>div{background:#f0f5f3;padding:12px 14px;border-radius:11px}
+.dark .stats>div{background:#1c444d}
+.metric{display:block;color:var(--ink);font-size:clamp(19px,2.2vw,26px);font-weight:740;line-height:1.35;letter-spacing:-.04em}
+.metric.good{color:var(--brand)}
+.dark .metric.good{color:#80f2c8}
+.metric.warn{color:var(--amber)}
+.dark .metric.warn{color:#ffdb83}
+.metric.bad{color:var(--red)}
+.dark .metric.bad{color:#ff9f87}
+
+.tabs{display:flex;gap:7px;flex-wrap:wrap}
+.tabs button{flex:1 1 auto}
+.choice{display:grid;gap:8px}
+.choice button{text-align:left;justify-content:flex-start;padding:11px 14px}
+
+.meter-row{display:grid;grid-template-columns:138px 1fr 74px;gap:10px;align-items:center;padding:6px 0;font-size:13.5px}
+.meter-row .mono{text-align:right;font-size:12.5px}
+.meter{display:block;height:10px;border-radius:5px;overflow:hidden;background:#e4ece9}
+.dark .meter{background:#0b262e}
+.meter i{display:block;height:100%;border-radius:5px;transition:width .25s ease}
+
+.table{border-radius:12px;border:1px solid var(--line);overflow:auto;background:#fff}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:13.5px;line-height:1.55}
+th,td{padding:11px 13px;border-bottom:1px solid #e4ece9;vertical-align:top}
+tr:last-child td{border:0}
+th{font-size:12.5px;background:#e9f2ee;color:#2b4f47;white-space:nowrap}
+td:first-child{font-weight:640;color:var(--ink)}
+.num-col{text-align:right;font-family:var(--mono);white-space:nowrap}
+.hl-row{background:#eff9f4}
+.hl-row td{font-weight:620}
+
+details{border-top:1px solid var(--line);margin-top:16px}
+details.card{border:1px solid var(--line);padding:6px 20px;margin-top:14px}
+details.card[open]{padding-bottom:18px}
+summary{cursor:pointer;color:var(--brand);font-weight:670;line-height:1.55;padding:12px 0}
+.slider-group{display:grid;gap:12px;margin:14px 0}
+.slider-row{display:grid;gap:5px}
+.slider-row label{display:flex;justify-content:space-between;font-size:14px;font-weight:620}
+input[type=range]{width:100%;cursor:pointer}
+
+.sym-bar{display:grid;gap:8px;margin-top:12px}
+.sym-item{display:grid;grid-template-columns:minmax(160px,1.2fr) 1fr 78px;gap:10px;align-items:center;font-size:13px}
+.sym-item code{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.checklist label{display:flex;gap:10px;align-items:flex-start;border-bottom:1px solid var(--line);padding:12px 0;font-size:14.5px;cursor:pointer}
+.checklist label:last-child{border:0}
+.checklist input{width:18px;height:18px;flex:none;margin-top:3px}
+.checklist label:has(input:checked){color:var(--brand)}
+.foot{padding:32px 0 64px;font-size:13.5px;color:var(--dim)}
+
+@media(max-width:960px){
+  .hero,.split{grid-template-columns:1fr}
+  .three,.stats.four{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .nav{order:3;width:100%;overflow-x:auto;flex-wrap:nowrap;padding-bottom:6px;font-size:13px}
+  html{scroll-padding-top:106px}
+}
+@media(max-width:680px){
+  .grid,.three,.stats,.stats.four{grid-template-columns:1fr}
+  .stats.two{grid-template-columns:1fr 1fr}
+  .meter-row{grid-template-columns:108px 1fr 64px;font-size:12.5px}
+  .sym-item{grid-template-columns:1fr 70px}
+  .sym-item .meter{display:none}
+  .entry{padding:34px 0}
+}
+@media print{
+  .top,button,.btn,.actions{display:none}
+  body{background:#fff;font-size:10.5pt}
+  .hero,.dark,.card,.mint{background:#fff;color:var(--ink);border:1px solid #bbb}
+  .hero *,.dark *{color:var(--ink)!important}
+}
+</style>
+</head>
+<body id="top">
+
+<header class="top">
+  <div class="wrap bar">
+    <a class="home" href="../notes.html">← 学习合辑 <span>05　真机 CPU/GPU 全链路优化</span></a>
+    <nav class="nav" aria-label="本页目录">
+      <a href="#trap">假瓶颈排雷</a>
+      <a href="#p1">P1 同包 A/B</a>
+      <a href="#shader">P2-A 着色器</a>
+      <a href="#anim">P2-B 骨骼缓存</a>
+      <a href="#scoreboard">三轮总表</a>
+      <a href="#pitfalls">避坑与验收</a>
+    </nav>
+    <button id="downloadHtml">下载离线单页 ↓</button>
+  </div>
+</header>
+
+<main class="wrap">
+
+<!-- HERO -->
+<section class="hero">
+  <div>
+    <div class="kicker">UNITY 6 URP　/　STACKSHOOT　·　05</div>
+    <h1>真机只跑 <em>17 FPS</em>，<br>为什么先改了两行构建参数？</h1>
+    <p>记录一次从 17 FPS 假瓶颈一路优化到全线 59–60 满帧的完整 Android 真机闭环。先拆穿测试包 6 倍 IL2CPP 失真，再逐项量化屏外剔除、旧粒子停机、FP16 着色器改造与消灭 100% 骨骼路径查表。</p>
+    <div class="actions">
+      <a class="btn" href="#trap">从第一道判断开始 ↓</a>
+      <a class="link" href="#scoreboard">直接看三轮总成绩单 ↘</a>
+    </div>
+    <small>测试设备：SM-G9600（骁龙 845 / Adreno 630 · 1080×2220 · Vulkan）<br>引擎版本：Unity 6000.0.60f1 URP Forward+　·　2026.12.31</small>
+  </div>
+
+  <div class="hero-viz" aria-label="第 1364 关连射三轮真机演进">
+    <div class="title">
+      <span>第 1364 关（45×70×10 棋盘）· 连射演进</span>
+      <span class="mono">60 FPS 预算 = 16.67 ms</span>
+    </div>
+    <div class="step-bars">
+      <div class="sbar">
+        <div class="sbar-head"><span>Build 65 · 误带深剖测试包</span><b>~17–27 FPS</b></div>
+        <div class="sbar-track"><div class="sbar-fill" style="width:98%;background:#e06b50"></div></div>
+        <div class="sbar-sub">libil2cpp 33.78 ms（静置） · GPU 闲置 257 MHz · 假 CPU 瓶颈</div>
+      </div>
+      <div class="sbar">
+        <div class="sbar-head"><span>Build 66 A · 修正构建基线</span><b>49.4 FPS</b></div>
+        <div class="sbar-track"><div class="sbar-fill" style="width:74%;background:#e9a74c"></div></div>
+        <div class="sbar-sub">UnityMain 17.49 ms · GPU 89.3% @ 414 MHz · 掉帧 21.4%</div>
+      </div>
+      <div class="sbar">
+        <div class="sbar-head"><span>Build 66 P1 · 剔除 + 停旧炮口</span><b>57.7 FPS</b></div>
+        <div class="sbar-track"><div class="sbar-fill" style="width:58%;background:#5bc0a5"></div></div>
+        <div class="sbar-sub">UnityMain 14.20 ms (-18.8%) · GPU 81.4% @ 414 MHz · 掉帧 4.0%</div>
+      </div>
+      <div class="sbar">
+        <div class="sbar-head"><span>Build 69 P1+P2 · FP16 Shader + 骨骼缓存</span><b>60.0 FPS</b></div>
+        <div class="sbar-track"><div class="sbar-fill" style="width:43%;background:#32d296"></div></div>
+        <div class="sbar-sub">UnityMain 10.96 ms · GPU 73.7% @ 378 MHz (-38%算力) · 0.0% 掉帧</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 1: BUILD TRAP -->
+<section id="trap" class="entry">
+  <div class="kicker">01　/　开篇判断　·　先验基线再动手</div>
+  <h2>GPU 在 257 MHz 发呆，C# 却跑了 33.78 ms，你先改哪？</h2>
+  <p class="sub">刚拿到性能分支第一个测试包（Build 65），在骁龙 845 上打开第 1364 关：<strong>什么都不点，帧率只有 17–27 FPS</strong>，`simpleperf` 显示 `libil2cpp.so` 占了 33.78 ms/帧，GPU 频率停在最低档 257 MHz。先做判断，再看真相。</p>
+
+  <div class="grid">
+    <div class="card">
+      <h4>面对这份抓帧报告，你的第一步是？</h4>
+      <div class="choice" id="trapQuiz">
+        <button data-ans="a">A. 立刻重构棋盘 C# 循环，加 Cocos 式逐块缓存</button>
+        <button data-ans="b">B. 把棋盘计算迁到 Unity Jobs + Burst 多线程</button>
+        <button data-ans="c">C. 先解包检查 <code>boot.config</code> 和打包脚本的 <code>BuildOptions</code></button>
+        <button data-ans="d">D. 怀疑模型面数太高，先砍掉一半方块网格</button>
+      </div>
+      <div id="trapFeedback" class="result" aria-live="polite">点击一个选项，查看真机 Build 65 → Build 66 的核验结果。</div>
+    </div>
+
+    <div class="dark">
+      <div class="spread">
+        <span class="tag">真实对照 · 第 1364 关静置</span>
+        <span class="small mono">SM-G9600 · 0 行玩法改动</span>
+      </div>
+      <div class="stats two">
+        <div>
+          <small>Build 65（错误构建参数）</small>
+          <b class="metric bad">33.78 ms</b>
+          <small class="mono">libil2cpp.so / 帧 · GPU 257 MHz</small>
+        </div>
+        <div>
+          <small>Build 66（干净性能测试包）</small>
+          <b class="metric good">5.63 ms</b>
+          <small class="mono">libil2cpp.so / 帧 · 6.0× 提速</small>
+        </div>
+      </div>
+      <div class="meter-row">
+        <span>Build 65 IL2CPP</span>
+        <span class="meter"><i style="width:100%;background:#e06b50"></i></span>
+        <span class="mono">33.78 ms</span>
+      </div>
+      <div class="meter-row">
+        <span>Build 66 IL2CPP</span>
+        <span class="meter"><i style="width:16.7%;background:#57cbb1"></i></span>
+        <span class="mono">5.63 ms</span>
+      </div>
+      <div class="result">
+        <strong>根因定位：</strong>Build 65 打包开启了 <code>AllowDebugging | EnableDeepProfilingSupport</code>，且 IL2CPP 代码生成落在了 <code>OptimizeSize</code>。每个 C# 方法进出都插入深剖与调试桩，把脚本耗时生生放大 <strong>6 倍</strong>，同时掩盖了真正的 89%–98.8% GPU 压力。
+      </div>
+    </div>
+  </div>
+
+  <details class="card">
+    <summary>带回项目的核对清单 · 性能测试包应该怎么打、怎么验 <code>boot.config</code>？</summary>
+    <p>性能测帧包要能连 Unity Profiler，但<strong>绝不能</strong>带脚本调试器和深度剖析器（Deep Profiling），且必须与正式包一致地使用速度优先代码生成：</p>
+<pre>// BuildBase.cs 修正前后对比
+<span class="bad">- buildOptions |= BuildOptions.Development | BuildOptions.ConnectWithProfiler
+                | BuildOptions.AllowDebugging | BuildOptions.EnableDeepProfilingSupport;</span>
+<span class="ok">+ buildOptions |= BuildOptions.Development | BuildOptions.ConnectWithProfiler;</span>
+
+// 测试包与正式包一致开启速度优化（避免 OptimizeSize 扭曲热点）
+<span class="ok">+ PlayerSettings.SetIl2CppCodeGeneration(namedTarget,
+      (isRelease || isDev) ? Il2CppCodeGeneration.OptimizeSpeed : Il2CppCodeGeneration.OptimizeSize);</span></pre>
+    <p><strong>10 秒验包命令（不装手机也能查）：</strong>直接读 APK 里的 <code>assets/bin/Data/boot.config</code>，确认 <code>player-connection-debug=0</code>、<code>wait-for-native-debugger=0</code>、<code>profiler-enable=1</code>。这次仅仅去掉调试与深剖标志，APK 体积也从 242 MB 缩回 231 MB。</p>
+  </details>
+
+  <details class="card">
+    <summary>P0 性能埋点的 5 个统计口径修正（先校尺子，再量收益）</summary>
+    <p>在改任何优化前，先用 <code>#if UNITY_EDITOR || DEVELOPMENT_BUILD</code> 埋入 17 个零正式包开销的 <code>ProfilerMarker</code>。复核时发现 5 处必须先修准的统计口径，否则后续会把计时范围差异误判为优化收益：</p>
+    <ul>
+      <li><strong>旧炮口模拟</strong>：不能把整个遍历和位置清理包进来，必须只包住 <code>ParticleSystem.Simulate()</code> 本身。</li>
+      <li><strong>逻辑步进</strong>：必须把真实对局 <code>Logic.LiveStep</code> 与局末预测 <code>ForecastStep</code>、录像回放 <code>ReplayStep</code> 拆开，子标记 <code>FindTarget</code> / <code>AdvanceColumn</code> 仅在 <code>LiveStep</code> 内启用。</li>
+      <li><strong>棋盘提交</strong>：区分 <code>SubmitInstanced</code>、<code>SubmitFallback</code> 和吸尘器飞块 <code>SubmitVacuumFlight</code>。</li>
+      <li><strong>角色采样</strong>：96 只鸭子若每只进出 5 个 Marker 就是 480 次/帧的标记自身开销；把细粒度的 <code>WriteTransform</code> 收到独立宏 <code>STACKSHOOT_PROFILE_TRANSFORMS</code> 下，默认关闭。</li>
+      <li><strong>新特效</strong>：补齐命中回调 <code>NkqShotHit</code> 与事件特效 <code>NkqEventVfx</code>，避免只量到每帧 <code>Present</code> 漏掉瞬时峰值。</li>
+    </ul>
+  </details>
+</section>
+
+<!-- SECTION 2: P1 A/B LAB -->
+<section id="p1" class="entry">
+  <div class="kicker">02　/　P1 实测拆解　·　同包 GM 开关 A/B 对照</div>
+  <h2>三项低风险 CPU/提交优化，各自到底省了多少？</h2>
+  <p class="sub">不在“感觉变快了”里拍脑袋。我们在 Build 66 里给 P1 三项改动加上仅开发包可见的 GM 开关，在<strong>同一部手机、同一包体、44–46.8°C 温控 414 MHz 同频</strong>下，通过跨关重载保证每组连射消除进度一致（棋盘变化率 30.1%–30.6%），单独测出每一刀的贡献。</p>
+
+  <div class="card">
+    <div class="spread">
+      <div class="tabs" id="p1LevelTabs">
+        <button data-lv="1364_v" aria-pressed="true">Lv 1364 连射（棋盘峰值）</button>
+        <button data-lv="1364_i">Lv 1364 静置</button>
+        <button data-lv="558_v">Lv 558 连射（特效叠加）</button>
+        <button data-lv="650_i">Lv 650 静置 &amp; 点选（49k格）</button>
+        <button data-lv="1351_v">Lv 1351 连射（96 鸭子）</button>
+      </div>
+    </div>
+
+    <div class="tabs gap" id="p1ModeTabs"></div>
+
+    <div class="split gap">
+      <div class="dark">
+        <div class="spread">
+          <span class="tag" id="p1Tag"></span>
+          <span class="small mono" id="p1Env"></span>
+        </div>
+        <div class="stats four">
+          <div><small>平均帧率</small><b class="metric" id="p1Fps"></b></div>
+          <div><small>P95 帧时间</small><b class="metric" id="p1P95"></b></div>
+          <div><small>&gt;18ms 掉帧</small><b class="metric" id="p1Jank"></b></div>
+          <div><small>GPU 均值</small><b class="metric" id="p1Gpu"></b></div>
+        </div>
+        <div class="meter-row"><span>UnityMain</span><span class="meter"><i id="barMain" style="background:#57cbb1"></i></span><span class="mono" id="valMain"></span></div>
+        <div class="meter-row"><span>└ libil2cpp.so</span><span class="meter"><i id="barIl2cpp" style="background:#ffdb83"></i></span><span class="mono" id="valIl2cpp"></span></div>
+        <div class="meter-row"><span>└ libunity.so</span><span class="meter"><i id="barUnity" style="background:#88b8ff"></i></span><span class="mono" id="valUnity"></span></div>
+        <div class="meter-row"><span>GfxWorker</span><span class="meter"><i id="barGfx" style="background:#c4a7ff"></i></span><span class="mono" id="valGfx"></span></div>
+        <div class="result" id="p1Verdict" aria-live="polite"></div>
+      </div>
+
+      <div class="card" style="background:#f8fbf9">
+        <h4 id="p1WhyTitle"></h4>
+        <div id="p1WhyBody"></div>
+        <div class="note" id="p1Takeaway"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="three gap">
+    <div class="card">
+      <span class="tag">P1-1 · 棋盘主循环 + 屏外剔除</span>
+      <h3 class="gap">行主序 + 保守行区间</h3>
+      <p>把一维平铺下标除法拆成 <code>z → y → x</code> 连续遍历，再在严格正交镜头下按行反算可见列区间 <code>[firstX, endX)</code>，强制保留前 4 行并外扩 1 格步长安全余量。</p>
+      <p class="small">离线 C# 数学证明覆盖全部 <strong>1,386 关 × 4 画幅 × 3 滑动位移</strong>，共 <strong>11,127,393</strong> 格位逐格一致，<code>onscreenMissed = 0</code>；1080×2220 开局提交量直降 <strong>57.73%</strong>，真机静置像素差 <strong>0.001%</strong>。</p>
+    </div>
+    <div class="card">
+      <span class="tag warn">P1-2 · 隐藏旧粒子停机</span>
+      <h3 class="gap">看不见 ≠ 不耗渲染线程</h3>
+      <p>新版特效 <code>NkqShotVfx</code> 加载接管炮口后，旧炮口粒子虽被隐藏，<code>ParticleSystem.Simulate()</code> 仍在每帧推进并更新粒子网格缓冲。</p>
+      <p class="small">仅在接管后停止旧炮口 <code>Simulate</code>（保留碎渣并在卸载/失效时无缝回退），Lv 558 连射单独带来 <strong>+4.6 FPS</strong>、<code>UnityMain -0.99 ms</code>、<code>GfxWorker -0.50 ms</code>、<code>BuddyAllocator -38%</code>。</p>
+    </div>
+    <div class="card">
+      <span class="tag indigo">P1-3 · 无效点击早退</span>
+      <h3 class="gap">49,000 格射线扫描归零</h3>
+      <p>玩家点击棋盘上方非待选区时，若当前没有道具需要取色（如吸尘器/消色选块未激活），原逻辑仍会遍历最多 70×70×10 个体素做 <code>IntersectRayAABB</code>。</p>
+      <p class="small">入口增加 <code>ShouldPickBoardColor()</code> 守卫后，Lv 650 上部 9 连点 <code>IntersectRayAABB</code> 从 <code>0.01 → 0.00 ms/f</code>（Build 65 时代曾被深剖放大成 166.8 ms 卡顿尖峰）。</p>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 3: P2-A SHADER -->
+<section id="shader" class="entry">
+  <div class="kicker">03　/　P2-A 攻坚第一 GPU 瓶颈　·　数学等价的 FP16 着色器改造</div>
+  <h2>P1 之后 GPU 还占 85%–97%，动 Shader 怎么做到零画质风险？</h2>
+  <p class="sub">Build 66 实测揭晓了下一阶段主战场：<code>libil2cpp.so</code> 已压到 4.4–5.0 ms，不再是瓶颈；真正卡住 60 帧的是 <strong>414 MHz 下的 GPU（81%–97%）</strong>。不改模型面数、不改美术表现，只重写方块着色器 <code>URP_PBR_Simple_Block_Tonny.shader</code>，我们挖出 5 笔白白烧掉的 GPU 算力。</p>
+
+  <div class="table">
+    <table>
+      <thead>
+        <tr>
+          <th>排查点</th>
+          <th>原着色器现状</th>
+          <th>改造方案</th>
+          <th>实际效果与风险</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>① 死阴影变体与插值</td>
+          <td>主相机 <code>m_RenderShadows=0</code>、方向光无阴影、方块 <code>receiveShadows=false</code>，仍编 3 组 <code>_MAIN_LIGHT_SHADOWS*</code> 并传 <code>shadowCoord</code> + 未使用的 <code>positionWS</code>。</td>
+          <td>删除阴影多重编译与 <code>Shadows.hlsl</code>；复用 <code>positionWS</code> 避免 <code>vert</code> 重复乘 ObjectToWorld 两次。</td>
+          <td><code>Varyings</code> 从 <strong>18 float → 9 half</strong>（插值带宽减半），零视觉变化。</td>
+        </tr>
+        <tr>
+          <td>② 空纹理采样</td>
+          <td>全部 24 份方块/子弹材质 <code>_MainTex</code> 均为 <code>null</code>，每像素仍采样白图。</td>
+          <td>以 <code>#pragma shader_feature_local _USE_MAINTEX</code> 隔离（同时作用于 VS/FS，保 Inspector 兼容）。</td>
+          <td>普通方块省掉每像素贴图采样与 UV 插值，材质有贴图时勾开关即可恢复。</td>
+        </tr>
+        <tr>
+          <td>③ 静态寄存器膨胀</td>
+          <td>25 行受击闪白（含 <code>sqrt</code>/<code>sqrt(sqrt)</code>）写在 <code>UNITY_BRANCH if (_HitGlowStrength &gt; 0)</code> 内。</td>
+          <td>拆成 <code>#pragma multi_compile_local_fragment _ _HIT_GLOW_ON</code>，仅受击克隆材质 <code>EnableKeyword</code>。</td>
+          <td>99.5% 普通不透明方块彻底释放静态 GPR 寄存器，大幅提升 Adreno wavefront 并发。</td>
+        </tr>
+        <tr>
+          <td>④ 双 GGX 重复除法</td>
+          <td>每像素调两次 FP32 <code>GetSpecular</code>，用完全相同的 <code>NdotV/NdotL</code> 算两遍 <code>G_Smith</code>（6 次除法），且把标量高光按 <code>float3</code> 算。</td>
+          <td>公共 <code>G_Smith</code> 提取合并为 2 次防下溢 <code>half</code> 除法；标量累加双高光，提炼公共 <code>albedo</code> 乘法。</td>
+          <td>ALU 指令大幅削减；保留 <code>nl_nv</code> 分子确保背光面（<code>NdotL=0</code>）无幽灵高光。</td>
+        </tr>
+        <tr>
+          <td>⑤ FP32 → FP16 精度陷阱</td>
+          <td>全程 <code>float</code> 导致移动端只有半速 ALU 与双倍寄存器占用；但直接全改 <code>half</code> 会在高光峰发生 FP16 精度灾难。</td>
+          <td>向量与漫反射全面 <code>half</code>，GGX 分母用 <strong>Lagrange 叉积法</strong> <code>sin²θ = |N × H|²</code> 消除 <code>1 - NdotH²</code> 抵消误差。</td>
+          <td>真机 183,536 像素实测对比原 FP32：<strong>mean = 0.034/255，P99 = 0.33/255</strong>，0 NaN。</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- INTERACTIVE FP16 LAB -->
+  <div class="split gap">
+    <div class="card">
+      <div class="spread">
+        <h3>进阶实验 1 · 亲手复现 FP16 GGX 精度灾难</h3>
+        <span class="tag indigo">真实 IEEE-754 half 模拟</span>
+      </div>
+      <p class="small">在移动端，<code>half</code>（FP16）在 1.0 附近只有 10 bit 尾数（步进约 <code>0.001</code>）。拖动下方粗糙度与半角余弦，实时观察三种 GGX 分母写法相对 FP32 的 RGB 误差（0–255 色阶）：</p>
+      <div class="slider-group">
+        <div class="slider-row">
+          <label><span>材质粗糙度 <code>_Roughness</code>（项目材质 0.289–0.300）</span><span class="mono" id="rVal">0.289</span></label>
+          <input type="range" id="rSlider" min="0.02" max="0.50" step="0.001" value="0.289">
+        </div>
+        <div class="slider-row">
+          <label><span>高光对准度 <code>NdotH</code>（越近 1.0 越是高光峰值）</span><span class="mono" id="nhVal">0.996</span></label>
+          <input type="range" id="nhSlider" min="0.800" max="1.000" step="0.001" value="0.996">
+        </div>
+      </div>
+      <div class="row">
+        <button id="presetBlock">项目方块（R=0.289, 峰值）</button>
+        <button id="presetMirror">高光极限（R=0.05, 峰值）</button>
+        <button id="presetMin">边界测试（R=0.02）</button>
+      </div>
+      <div class="stats three gap" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+        <div>
+          <small>① 朴素 FP16<br><code>nh²(a²-1)+1</code></small>
+          <b class="metric" id="errNaive"></b>
+        </div>
+        <div>
+          <small>② 拆分 FP16<br><code>(1-nh²)+nh²a²</code></small>
+          <b class="metric" id="errSplit"></b>
+        </div>
+        <div>
+          <small>③ Lagrange 叉积<br><code>|N×H|²+nh²a²</code></small>
+          <b class="metric good" id="errLagrange"></b>
+        </div>
+      </div>
+      <div id="fp16Note" class="result" aria-live="polite"></div>
+    </div>
+
+    <div class="dark">
+      <div class="spread">
+        <h3>两个差点上线翻车的 Shader 编译坑</h3>
+        <span class="tag warn">静态复核拦截</span>
+      </div>
+      <p class="small">写 Shader 优化，性能之外最怕两类“Editor 正常、真机出包坏掉”的隐蔽陷阱，点击切换查看原因：</p>
+      <div class="tabs gap" id="shaderTrapTabs">
+        <button data-st="strip" aria-pressed="true">坑 1：<code>shader_feature</code> 裁剪丢闪白</button>
+        <button data-st="stage">坑 2：<code>_fragment</code> 引起 VS/FS 失配</button>
+        <button data-st="backface">坑 3：背面 <code>|N×H|²</code> 假高光</button>
+      </div>
+      <pre id="shaderTrapCode"></pre>
+      <div class="result" id="shaderTrapText" aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 4: P2-B ANIMATION -->
+<section id="anim" class="entry">
+  <div class="kicker">04　/　P2-B 消灭 CPU 第一热点　·　simpleperf 追查骨骼查表</div>
+  <h2>96 只鸭子同屏，为什么 <code>FindRelativeTransformWithPath</code> 排第一？</h2>
+  <p class="sub">拆开 Build 66 第 1351 关（96 只候场鸭子）的 <code>simpleperf</code> 符号表，<code>UnityMain</code> 用户态第一名既不是业务 C# 也不是渲染提交，而是 Unity 引擎内部的 <code>FindRelativeTransformWithPath</code>（占整机 CPU <strong>1.49%</strong>）。顺着调用栈追下去，罪魁祸首只有一行代码。</p>
+
+  <div class="split">
+    <div class="card">
+      <div class="spread">
+        <h3>Build 66 vs Build 69 · <code>UnityMain</code> 热点对比</h3>
+        <span class="tag">Lv 1351（96 鸭子）真机实测</span>
+      </div>
+      <div class="tabs gap" id="animCompareTabs">
+        <button data-ac="b66" aria-pressed="true">Build 66（原 SampleAnimation）</button>
+        <button data-ac="b69">Build 69（Animation.Sample 缓存）</button>
+      </div>
+      <div class="sym-bar" id="animSymBars"></div>
+      <div class="stats three gap">
+        <div><small>静置 UnityMain</small><b class="metric" id="acMain"></b></div>
+        <div><small>静置 GfxWorker</small><b class="metric" id="acGfx"></b></div>
+        <div><small>连射 FPS / 掉帧</small><b class="metric" id="acFps"></b></div>
+      </div>
+      <div class="result" id="acNote" aria-live="polite"></div>
+    </div>
+
+    <div class="dark">
+      <span class="tag">根因与零视觉差异解法</span>
+      <h3 class="gap">无状态 API vs 组件绑定缓存</h3>
+      <p class="small"><code>AnimationClip.SampleAnimation(go, t)</code> 是一次性无状态接口：<strong>每次调用都不缓存曲线到骨骼的指针</strong>，必须按字符串路径重新遍历整棵 Transform 树！96 只鸭子 × 骨骼曲线 × 60 FPS = 每秒数万次字符串查找。</p>
+<pre>// StackShootPaoCell.cs —— 复用组件原生的 m_BoundCurves 缓存
+private AnimationState ConfigureClipState(string clipName) {
+  var st = motion[clipName];
+  st.enabled = false;
+  st.weight  = 1f;
+  st.speed   = 0f;
+  st.wrapMode = WrapMode.ClampForever; <span class="hi">// 对齐 SampleAnimation 末帧钳位</span>
+  return st;
+}
+
+internal void SamplePose(AnimationClip clip, float time) {
+  var st = LookupState(clip);
+  if (st != null &amp;&amp; motion &amp;&amp; motion.isActiveAndEnabled) {
+    st.enabled = true; st.weight = 1f; st.time = time;
+    <span class="ok">motion.Sample();</span>
+    <span class="hi">st.enabled = false;</span> <span class="ok">// 关键！防 AnimationManager 同帧二次推进</span>
+    return;
+  }
+  clip.SampleAnimation(motion.gameObject, time); <span class="ok">// 池内非激活态兜底</span>
+}</pre>
+      <p class="small">再叠加上 <strong>静止候场对象脏标去重</strong>：<code>RestoreBodyOffset()</code> 在偏移为零时直接早退、<code>SetBodyVisualScale()</code> 读取实值自校验、<code>Puppet</code> 缓存根节点位置/旋转/缩放、<code>StackShootInk.Image()</code> 缓存 Sprite 与 Transform，避免 96 只静止鸭子和底板每帧把整棵骨骼与 Canvas 标脏。</p>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 5: SCOREBOARD & GPU NORMALIZER -->
+<section id="scoreboard" class="entry">
+  <div class="kicker">05　/　全链路复核　·　三轮构建总成绩单与频率归一化</div>
+  <h2>Build 65 → Build 66 → Build 69 完整真机数据</h2>
+  <p class="sub">跨温度测真机时，<strong>绝对不能只看 <code>gpu_avg%</code></strong>。Build 69 在第 1364 关静置时 GPU 主动降频到了 <strong>342 MHz</strong>（Build 66 锁在 414 MHz），光看百分比只差 4 个点，按 <code>GPU% × MHz / FPS</code> 归一化后，实际单帧 GPU 算力又多砍掉了 <strong>20%–22%</strong>。</p>
+
+  <div class="card">
+    <div class="spread">
+      <h3>频率归一化 GPU 算力对照器</h3>
+      <span class="small mono">公式：单帧 GPU 相对算力 = (gpu_avg% × gpu_mhz) / avg_fps</span>
+    </div>
+    <div class="tabs gap" id="normTabs">
+      <button data-n="1364_i" aria-pressed="true">Lv 1364 静置</button>
+      <button data-n="1364_v">Lv 1364 连射</button>
+      <button data-n="558_v">Lv 558 连射</button>
+      <button data-n="1351_v">Lv 1351 连射（同频 414MHz）</button>
+    </div>
+    <div class="three gap" id="normCards"></div>
+    <div class="result" id="normSummary" aria-live="polite"></div>
+  </div>
+
+  <div class="table gap">
+    <table>
+      <thead>
+        <tr>
+          <th>关卡 / 场景</th>
+          <th>构建与配置</th>
+          <th class="num-col">温度</th>
+          <th class="num-col">Avg FPS</th>
+          <th class="num-col">P95 / Max (ms)</th>
+          <th class="num-col">&gt;18ms</th>
+          <th class="num-col">GPU @ MHz</th>
+          <th class="num-col">UnityMain (il2cpp/unity)</th>
+          <th class="num-col">GfxW</th>
+          <th class="num-col">FindRelPath</th>
+        </tr>
+      </thead>
+      <tbody id="scoreRows"></tbody>
+    </table>
+  </div>
+
+  <div class="row gap">
+    <button id="downloadCsv" class="primary">下载真机实测总表 CSV ↓</button>
+    <span class="small">设备 SM-G9600（骁龙 845 / Adreno 630 · 1080×2220），每组 125 帧 SurfaceFlinger + simpleperf 采样。Build 69 未测项：Lv 548（被前关失败弹窗遮挡，未误报）。</span>
+  </div>
+</section>
+
+<!-- SECTION 6: PITFALLS & CHECKLIST -->
+<section id="pitfalls" class="entry">
+  <div class="kicker">06　/　工程经验沉淀　·　真实踩坑与合入主线验收</div>
+  <h2>比“省了多少毫秒”更值钱的 4 条避坑经验</h2>
+  <p class="sub">这四条全部来自本次真实测帧与代码审查，任何一项没拦住都会污染结论或埋下主线隐患。</p>
+
+  <div class="grid">
+    <div class="card">
+      <span class="tag bad">测帧坑 1 · 同关跳转空打</span>
+      <h4 class="gap">每次连射必须验棋盘像素变化率</h4>
+      <p>自动脚本连续两次对同一关执行跳关命令时，若关号未变，引擎跳过重载，导致第二轮点鸭子落空、帧率虚高。改为<strong>跨关交替重载</strong>，并对每组连射计算前后棋盘变化率（锁定 30.1%–34.6%）验证真实战斗负载。</p>
+    </div>
+    <div class="card">
+      <span class="tag bad">测帧坑 2 · 弹窗伪装成掉帧</span>
+      <h4 class="gap">跑完自动脚本必须核查截图</h4>
+      <p>Build 69 跑完第 1351 关 7 发连射后满槽弹出 <code>Out of Space</code> 弹窗，正好挡住切往第 548 关的 GM 入口；后续采样其实打在弹窗 UI 动画上（49 FPS、`UI::RectTransform` 热点）。通过截图复核立刻识破，宁可标明“未测项”也绝不误报。</p>
+    </div>
+    <div class="card">
+      <span class="tag warn">工程坑 3 · 合入主线前删临时开关</span>
+      <h4 class="gap">保留 P0 埋点，清理 P1 GM 开关与旧路径</h4>
+      <p>虽然后台 <code>Release</code> 包会编译剔除 GM 开关和 <code>RenderTargetsFlatLegacy</code>，但长期留在主线会导致<strong>双路径代码漂移</strong>（以后改新循环漏改旧函数）和 QA 误触污染测帧。正确做法：性能分支做完 A/B 验证，合主线前删除临时开关与旧路径，仅保留零分支的 P0 <code>ProfilerMarker</code>。</p>
+    </div>
+    <div class="card">
+      <span class="tag">工程坑 4 · 先无损、后画质取舍</span>
+      <h4 class="gap">为什么暂缓调高方块 Mesh LOD 阈值？</h4>
+      <p>虽然 <code>SmallCellWidthPixels = 24f</code> 在 1080p 下所有关卡都不会触发 44 面小方块（全走 348 面主网格），但直接上调阈值会带来肉眼可见的倒角轮廓变化。先靠 <strong>P1 + P2-A/B 全无损手段</strong>把骁龙 845 拉到 59–60 满帧，再把有画质取舍的 Mesh LOD 与候场降频留给美术/低端机档位按需决策。</p>
+    </div>
+  </div>
+
+  <div class="card gap">
+    <div class="spread">
+      <h3>带回项目的真机性能优化验收单</h3>
+      <span class="tag" id="checkCount">0 / 7 已勾选</span>
+    </div>
+    <div class="checklist" id="checklist">
+      <label><input type="checkbox"><span><strong>构建验真</strong>：拆包检查 <code>boot.config</code> 确认 <code>player-connection-debug=0</code>、无 Deep Profiling，IL2CPP 为 <code>OptimizeSpeed</code>。</span></label>
+      <label><input type="checkbox"><span><strong>口径对齐</strong>：P0 <code>ProfilerMarker</code> 仅开发期启用，分离正式步进/预测/回放，不把高频率细粒度标记默认套在 96 个对象上。</span></label>
+      <label><input type="checkbox"><span><strong>同包 A/B</strong>：同机、同温控档、同战斗进度下逐项开关对比，用频率归一化 <code>GPU% × MHz / FPS</code> 消除动态降频干扰。</span></label>
+      <label><input type="checkbox"><span><strong>剔除零漏绘</strong>：屏外剔除先做全关卡多画幅离线数学证明，再在真机对比静置像素差（本次 <code>0.001%</code>）。</span></label>
+      <label><input type="checkbox"><span><strong>Shader 打包安全</strong>：运行时 <code>EnableKeyword</code> 的特性必须用 <code>multi_compile_local*</code> 防裁剪；FP16 高光在极端粗糙度下验证 0 NaN 与色差。</span></label>
+      <label><input type="checkbox"><span><strong>动画查表清零</strong>：用 <code>simpleperf</code> 复查 <code>FindRelativeTransformWithPath</code> 降至 0，确认 <code>Animation.Sample()</code> 采样后关闭 <code>state.enabled</code>。</span></label>
+      <label><input type="checkbox"><span><strong>合主线清场</strong>：清理临时 A/B 开关与旧回退路径，保留 P0 埋点与全部多宏编译（Editor / Dev / Release）零警告通过。</span></label>
+    </div>
+  </div>
+</section>
+
+<footer class="foot">
+  <div class="spread">
+    <span><a href="../notes.html">← 返回学习记录总目录</a> · Unity 6 真机性能优化笔记（05）</span>
+    <span>离线单文件 · 零外部依赖 · 所有实测数据均源自 SM-G9600 真实采样</span>
+  </div>
+</footer>
+
+</main>
+
+<script>
+// 1. Hero/Trap Quiz
+const trapAnswers = {
+  a: { bad: true, text: '过早陷入局部优化：此时 libil2cpp.so 的 33.78 ms 里有 83% 是调试与深剖钩子注入的假耗时，重做缓存不仅复杂且测不出真实收益。' },
+  b: { bad: true, text: '方向跑偏：在 AllowDebugging + EnableDeepProfilingSupport 下，真正的 GPU 负载（89%–98.8%）完全被假 CPU 耗时盖住了，迁多线程反而绕开了主矛盾。' },
+  c: { bad: false, text: '完全正确！只去掉 AllowDebugging | EnableDeepProfilingSupport 并切回 OptimizeSpeed，0 行玩法代码未动，libil2cpp.so 就从 33.78 ms 骤降到 5.63 ms（6× 提速），89%–98.8% 的真实 GPU 压力立刻现形。' },
+  d: { bad: true, text: '证据不足：当时 GPU 频率停在最低档 257 MHz，说明帧率完全卡在 CPU 侧而非 GPU 顶点数。不看构建参数就砍美术会白白损失画质。' }
+};
+document.querySelectorAll('#trapQuiz button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#trapQuiz button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    const a = trapAnswers[btn.dataset.ans];
+    const box = document.getElementById('trapFeedback');
+    box.className = 'result' + (a.bad ? ' bad' : '');
+    box.textContent = a.text;
+  });
+});
+
+// 2. P1 A/B Lab Data (Real SM-G9600 Build 66 measurements)
+const P1_DATA = {
+  '1364_v': {
+    title: '第 1364 关连射（45×70×10 棋盘 · 棋盘消块进度统一 30.1%–30.5%）',
+    modes: [
+      { id: 'A', label: 'A · 基线全关', tag: 'Build 66 · A 组基线', env: '45.6°C · 414 MHz', fps: '49.4', p95: '33.37 ms', jank: '21.4%', gpu: '89.3%', main: 17.49, il2cpp: 6.56, unity: 8.61, gfx: 7.15,
+        verdict: '基线压力：超过 1/5 的帧掉出 60 FPS（>18ms 占 21.4%），主线程 17.49 ms 已超 16.67 ms 预算，GPU 逼近 92% 峰值。',
+        why: '每帧按一维平铺下标做整除取模遍历 31,500 格，把大量屏幕外的后排方块一起组装矩阵并提交给 GPU，同时隐藏旧炮口仍在跑 ParticleSystem.Simulate。',
+        takeaway: '基线关键子指标：TransformAABB 0.20 ms/f，ParticleSim 0.33 ms/f，BuddyAllocator 0.29 ms/f。' },
+      { id: 'B2', label: 'B2 · 行主序 + 屏外剔除', tag: '单独验证 P1-1', env: '45.x°C · 414 MHz', fps: '58.6', p95: '16.92 ms', jank: '2.4%', gpu: '84.8%', main: 15.04, il2cpp: 4.80, unity: 7.90, gfx: 6.42,
+        verdict: '单刀主力：帧率飙升 +9.2 FPS（49.4 → 58.6），P95 直接腰斩进 16.92 ms，>18ms 掉帧暴降 89%！',
+        why: 'z→y→x 行主序消除内层除法取模，保守行区间 [firstX, endX) 砍掉 57.7% 屏外实例提交，TransformAABB 同步下降 60%（0.20 → 0.08 ms/f）。',
+        takeaway: '屏外剔除同时减负 CPU 矩阵组装与 GPU 顶点/片元，是 P1 里投入产出比最高的一刀。' },
+      { id: 'ALL', label: 'P1 全开', tag: 'Build 66 · P1 全开', env: '46.3°C（最热） · 414 MHz', fps: '57.7', p95: '17.15 ms', jank: '4.0%', gpu: '81.4%', main: 14.20, il2cpp: 4.44, unity: 7.56, gfx: 6.00,
+        verdict: '综合收益：即便温度升到 46.3°C，UnityMain 仍再降 0.84 ms 到 14.20 ms（-18.8%），libil2cpp 降 32.3%，GfxW 降 1.15 ms，GPU 压至 81.4%。',
+        why: '叠加停止隐藏旧炮口 Simulate 后，BuddyAllocator 内存分配从 0.29 骤降至 0.10 ms/f（-65%），渲染线程同步减负。',
+        takeaway: '此时 libil2cpp 只剩 4.44 ms，而 libunity.so（7.56 ms）和 GPU（81.4% @ 414 MHz）浮出水面成为 P2 靶心。' }
+    ]
+  },
+  '1364_i': {
+    title: '第 1364 关静置（验证纯棋盘循环、屏外剔除与像素零误差）',
+    modes: [
+      { id: 'A', label: 'A · 基线全关', tag: 'Build 66 · A 组基线', env: '44.0°C · 414 MHz', fps: '59.5', p95: '16.82 ms', jank: '1.6%', gpu: '89.0%', main: 14.52, il2cpp: 5.63, unity: 6.96, gfx: 5.83,
+        verdict: '静置基线：GPU 已高达 89.0%（峰值 91.4%），任何连射特效叠加就会立刻跌破 60 帧。',
+        why: '每帧遍历 31,500 格并提交全部未遮挡方块，包括大量位于屏幕视口外的后排体素。',
+        takeaway: '静置下偶发 33.34 ms 掉帧（1.6%），缺少帧率安全裕量。' },
+      { id: 'B1', label: 'B1 · 仅行主序循环', tag: '单独验证循环改写', env: '44.x°C · 414 MHz', fps: '58.6', p95: '16.85 ms', jank: '2.0%', gpu: '89.8%', main: 13.28, il2cpp: 4.87, unity: 6.80, gfx: 5.80,
+        verdict: '纯 CPU 收益：只改循环顺序就让 libil2cpp 从 5.63 降到 4.87 ms（-13.5%），UnityMain 降 1.24 ms；GPU 负载不变（提交量未变）。',
+        why: '把每格 i % colsX 与 i / colsX 替换为连续内存步进，提升缓存命中并减少整数除法。',
+        takeaway: '说明行主序是实打实的免费 CPU 红利，也为后续按行做 [firstX, endX) 区间裁剪铺好结构。' },
+      { id: 'B2', label: 'B2 · 行主序 + 屏外剔除', tag: 'P1-1 完整生效', env: '44.x°C · 414 MHz', fps: '60.0', p95: '16.71 ms', jank: '0.0%', gpu: '77.8%', main: 12.60, il2cpp: 4.50, unity: 6.40, gfx: 5.20,
+        verdict: '满帧锁稳：Max 仅 17.12 ms、0.0% 掉帧，GPU 绝对占用直降 -11.2%（89.0% → 77.8%），TransformAABB 降 65%（0.14 → 0.05 ms）。',
+        why: '真机 A vs B2 静置截图逐像素比对差异仅 0.001%，肉眼与算法均确认 0 块可见方块丢失。',
+        takeaway: '为连射期留出 11.2% 的 GPU 缓冲空间。' }
+    ]
+  },
+  '558_v': {
+    title: '第 558 关连射（特效叠加压测 · 验证停止隐藏旧炮口 Simulate 单独贡献）',
+    modes: [
+      { id: 'A', label: 'A · 基线全关', tag: 'Build 66 · A 组基线', env: '45.8°C · 414 MHz', fps: '49.3', p95: '33.36 ms', jank: '21.6%', gpu: '87.3%', main: 16.73, il2cpp: 5.96, unity: 8.39, gfx: 6.97,
+        verdict: '特效叠加卡顿：GPU 峰值冲到 97.9%，>18ms 掉帧高达 21.6%，ParticleSim 0.36 ms/f、BuddyAlloc 0.29 ms/f。',
+        why: '连射时新特效与被隐藏的旧炮口粒子系统双轨并行推进，既吃主线程模拟又在渲染线程反复分配动态顶点缓冲。',
+        takeaway: '很多项目升级新特效只做了 SetActive/隐藏渲染器，却忘了停掉手动 Simulate()！' },
+      { id: 'B3', label: 'B3 · 仅停隐藏旧炮口', tag: '单独验证 P1-2', env: '46.2°C · 414 MHz', fps: '53.9', p95: '33.30 ms', jank: '11.2%', gpu: '86.3%', main: 15.74, il2cpp: 5.45, unity: 8.05, gfx: 6.47,
+        verdict: '意外大鱼：仅停隐藏旧炮口一处就涨 +4.6 FPS，掉帧腰斩（21.6% → 11.2%），UnityMain -0.99 ms，GfxW -0.50 ms，BuddyAlloc -38%！',
+        why: '停掉 ParticleSystem.Simulate() 不仅省了 CPU 模拟，还省掉了每帧提交到渲染线程的隐藏粒子网格/缓冲区重建开销。',
+        takeaway: '验证了“先单变量拆解再看收益”的价值——原以为这是小甜点，实测却是 +4.6 FPS 的硬收益。' },
+      { id: 'ALL', label: 'P1 全开', tag: 'Build 66 · P1 全开（末段高温）', env: '46.6°C · 414 MHz', fps: '53.5', p95: '33.35 ms', jank: '12.0%', gpu: '94.8%', main: 16.31, il2cpp: 5.01, unity: 8.91, gfx: 7.38,
+        verdict: '热降频信号：libil2cpp 进一步压到 5.01 ms（-16%），但 46.6°C 触发最热档降频后引擎与 GPU 再次顶满，直接催生 P2 Shader 与动画优化。',
+        why: '第 558 关棋盘 45×45×10 屏外占比低于 1364，且 46.6°C CPU 降频，单靠 P1 无法彻底锁 60（后续 Build 69 P1+P2 直接锁满 60.0 FPS / 0.0% 掉帧）。',
+        takeaway: '如实记录高温波动，避免把热降频误读成优化倒退。' }
+    ]
+  },
+  '650_i': {
+    title: '第 650 关（70×70×10 = 49,000 格最大棋盘 + 上部 9 连点）',
+    modes: [
+      { id: 'A', label: 'A · 静置 / 点选基线', tag: 'Build 66 · A 组基线', env: '44.9°C · 414 MHz', fps: '52.4', p95: '33.35 ms', jank: '14.4%', gpu: '98.0%', main: 15.08, il2cpp: 6.29, unity: 7.10, gfx: 6.10,
+        verdict: 'GPU 彻底撞墙：静置 GPU 就顶满 98.0%（峰值 98.8%），上部 9 连点还会触发 49,000 格 IntersectRayAABB 扫描。',
+        why: '开局 6,151 个可见块全用 348 面网格提交，超出 Adreno 630 在 414 MHz 下的单帧处理上限。',
+        takeaway: '只开 B4（点选早退）虽能把 RayAABB 清零，但 GPU 仍 98% 满载，必须靠 P1-1 屏外剔除才能解套。' },
+      { id: 'ALL', label: 'P1 全开 · 静置', tag: 'Build 66 · P1 全开', env: '45.x°C · 414 MHz', fps: '60.0', p95: '16.73 ms', jank: '0.0%', gpu: '85.0%', main: 13.00, il2cpp: 5.21, unity: 6.20, gfx: 5.10,
+        verdict: '从 52.4 锁满 60.0 FPS（+7.6 FPS）！Max 17.51 ms，0.0% 掉帧，帧率涨 14.5% 的同时 GPU 反而降 13%（折合单帧 GPU 工作量 -25%）。',
+        why: '70×70 大盘大量后排体素落在正交视口之外，屏外行裁剪收益达到峰值，TransformAABB 从 0.23 降至 0.11 ms/f。',
+        takeaway: '同时叠加 P1-3 后，上部 9 连点同样锁满 60.0 FPS、Max 17.44 ms、IntersectRayAABB = 0.00。' }
+    ]
+  },
+  '1351_v': {
+    title: '第 1351 关连射（50×50×10 棋盘 + 96 只候场鸭子）',
+    modes: [
+      { id: 'A', label: 'A · 基线全关', tag: 'Build 66 · A 组基线', env: '46.4°C · 414 MHz', fps: '48.0', p95: '33.37 ms', jank: '24.0%', gpu: '96.0%', main: 17.42, il2cpp: 5.82, unity: 9.26, gfx: 7.37,
+        verdict: '全场最卡基准：48.0 FPS，近四分之一帧超时（24.0%），最大帧跌到 50.04 ms，libunity.so 高达 9.26 ms！',
+        why: '棋盘屏外块 + 96 只鸭子每帧无缓存 SampleAnimation 与 Transform 脏写叠加，双线程和 GPU 全面告急。',
+        takeaway: '为 P2-B 暴露了清晰的 CPU 抓手：libunity.so 已明显超过 libil2cpp.so。' },
+      { id: 'ALL', label: 'P1 全开', tag: 'Build 66 · P1 全开', env: '46.8°C（更热） · 414 MHz', fps: '56.3', p95: '33.33 ms', jank: '6.4%', gpu: '96.6%', main: 14.68, il2cpp: 4.66, unity: 7.93, gfx: 6.21,
+        verdict: '顶着 46.8°C 涨 +8.3 FPS，掉帧大降 73%（24.0% → 6.4%），UnityMain -2.74 ms，GfxW -1.16 ms；但 GPU 仍 96.6%，需 P2 继续攻坚。',
+        why: 'P1 清理了棋盘与旧炮口，但 96 只鸭子每帧 FindRelativeTransformWithPath 与方块 FP32 Shader 尚未触及。',
+        takeaway: '后续 Build 69 叠加 P2 后，该场景在同频 414 MHz 下进一步提到 59.0 FPS、1.6% 掉帧、UnityMain 11.79 ms。' }
+    ]
+  }
+};
+
+let curLv = '1364_v', curModeIdx = 0;
+function renderP1() {
+  const lv = P1_DATA[curLv];
+  const tabs = document.getElementById('p1ModeTabs');
+  tabs.innerHTML = '';
+  lv.modes.forEach((m, idx) => {
+    const b = document.createElement('button');
+    b.textContent = m.label;
+    b.setAttribute('aria-pressed', String(idx === curModeIdx));
+    b.onclick = () => { curModeIdx = idx; renderP1(); };
+    tabs.appendChild(b);
+  });
+  const m = lv.modes[curModeIdx] || lv.modes[0];
+  document.getElementById('p1Tag').textContent = m.tag;
+  document.getElementById('p1Env').textContent = m.env;
+  const fpsEl = document.getElementById('p1Fps');
+  fpsEl.textContent = m.fps + ' FPS';
+  fpsEl.className = 'metric ' + (parseFloat(m.fps) >= 58 ? 'good' : parseFloat(m.fps) >= 53 ? 'warn' : 'bad');
+  document.getElementById('p1P95').textContent = m.p95;
+  const jEl = document.getElementById('p1Jank');
+  jEl.textContent = m.jank;
+  jEl.className = 'metric ' + (parseFloat(m.jank) <= 4 ? 'good' : parseFloat(m.jank) <= 12 ? 'warn' : 'bad');
+  document.getElementById('p1Gpu').textContent = m.gpu;
+  const maxBar = 18.0;
+  document.getElementById('barMain').style.width = Math.min(100, m.main / maxBar * 100) + '%';
+  document.getElementById('valMain').textContent = m.main.toFixed(2) + ' ms';
+  document.getElementById('barIl2cpp').style.width = Math.min(100, m.il2cpp / maxBar * 100) + '%';
+  document.getElementById('valIl2cpp').textContent = m.il2cpp.toFixed(2) + ' ms';
+  document.getElementById('barUnity').style.width = Math.min(100, m.unity / maxBar * 100) + '%';
+  document.getElementById('valUnity').textContent = m.unity.toFixed(2) + ' ms';
+  document.getElementById('barGfx').style.width = Math.min(100, m.gfx / maxBar * 100) + '%';
+  document.getElementById('valGfx').textContent = m.gfx.toFixed(2) + ' ms';
+  document.getElementById('p1Verdict').textContent = m.verdict;
+  document.getElementById('p1WhyTitle').textContent = lv.title;
+  document.getElementById('p1WhyBody').innerHTML = '<p>' + m.why + '</p>';
+  document.getElementById('p1Takeaway').innerHTML = '<strong>实测结论：</strong>' + m.takeaway;
+}
+document.querySelectorAll('#p1LevelTabs button').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('#p1LevelTabs button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    curLv = b.dataset.lv; curModeIdx = 0; renderP1();
+  });
+});
+renderP1();
+
+// 3. Interactive IEEE-754 Float16 GGX Precision Simulator
+const f32View = new Float32Array(1);
+const u32View = new Uint32Array(f32View.buffer);
+function toF16(val) {
+  if (!Number.isFinite(val)) return val;
+  f32View[0] = val;
+  const x = u32View[0];
+  const sign = (x >>> 31) ? -1 : 1;
+  let exp = ((x >>> 23) & 0xff) - 127;
+  let mant = x & 0x7fffff;
+  if (exp > 15) return sign * Infinity; // FP16 max = 65504
+  if (exp < -24) return sign * 0;
+  if (exp < -14) {
+    // subnormal
+    mant |= 0x800000;
+    const shift = -14 - exp + 13;
+    const sub = Math.round(mant / Math.pow(2, shift));
+    return sign * sub * Math.pow(2, -24);
+  }
+  const rounded = Math.round(mant / 8192); // 10-bit mantissa
+  if (rounded === 1024) {
+    exp += 1;
+    if (exp > 15) return sign * Infinity;
+    return sign * Math.pow(2, exp);
+  }
+  return sign * (1 + rounded / 1024) * Math.pow(2, exp);
+}
+
+function evalGGX() {
+  const R = parseFloat(document.getElementById('rSlider').value);
+  const nh = parseFloat(document.getElementById('nhSlider').value);
+  document.getElementById('rVal').textContent = R.toFixed(3);
+  document.getElementById('nhVal').textContent = nh.toFixed(3);
+
+  // Reference FP32 specular contribution (F0=0.12, G/4nl_nv ~ 0.35, specStrength=0.44 like BlockMat 2)
+  const scale = 0.12 * 0.35 * 0.44;
+  const a32 = R * R, a2_32 = a32 * a32;
+  const d32 = nh * nh * (a2_32 - 1) + 1;
+  const ref = Math.min(1, (a2_32 / (Math.PI * d32 * d32)) * scale);
+
+  // 1) Naive FP16: denom = nh*nh*(a2 - 1) + 1
+  const a16 = toF16(R * R), a2_16 = toF16(a16 * a16);
+  const nh16 = toF16(nh), nh2_16 = toF16(nh16 * nh16);
+  const dNaive = toF16(toF16(nh2_16 * toF16(a2_16 - 1)) + 1);
+  let err1Txt, err1Cls;
+  if (dNaive <= 0 || !Number.isFinite(dNaive)) {
+    err1Txt = 'NaN / 溢出'; err1Cls = 'bad';
+  } else {
+    const q1 = toF16(a16 / dNaive);
+    const s1 = toF16(toF16(q1 * q1) / Math.PI) * scale;
+    if (!Number.isFinite(s1)) { err1Txt = 'FP16 溢出'; err1Cls = 'bad'; }
+    else {
+      const e = Math.abs(Math.min(1, s1) - ref) * 255;
+      err1Txt = e.toFixed(2) + ' / 255';
+      err1Cls = e > 5 ? 'bad' : e > 1.5 ? 'warn' : 'good';
+    }
+  }
+
+  // 2) Split FP16: (1 - nh^2) + nh^2 * a2
+  const dSplit = toF16(toF16(1 - nh2_16) + toF16(nh2_16 * a2_16));
+  let err2Txt, err2Cls;
+  if (dSplit <= 0 || !Number.isFinite(dSplit)) {
+    err2Txt = 'NaN / 溢出'; err2Cls = 'bad';
+  } else {
+    const q2 = toF16(a16 / dSplit);
+    const s2 = toF16(toF16(q2 * q2) / Math.PI) * scale;
+    if (!Number.isFinite(s2)) { err2Txt = 'FP16 溢出'; err2Cls = 'bad'; }
+    else {
+      const e = Math.abs(Math.min(1, s2) - ref) * 255;
+      err2Txt = e.toFixed(2) + ' / 255';
+      err2Cls = e > 5 ? 'bad' : e > 1.5 ? 'warn' : 'good';
+    }
+  }
+
+  // 3) Lagrange cross-product: sin2 = |N x H|^2 in FP16, denom in float
+  const sinTheta = Math.sqrt(Math.max(0, 1 - nh * nh));
+  const nxh16 = toF16(sinTheta);
+  const sin2 = nxh16 * nxh16;
+  const dLag = sin2 + (nh16 * nh16) * a2_32;
+  const s3 = Math.min(1, (a2_32 / (Math.PI * dLag * dLag)) * scale);
+  const e3 = Math.abs(s3 - ref) * 255;
+
+  const el1 = document.getElementById('errNaive'); el1.textContent = err1Txt; el1.className = 'metric ' + err1Cls;
+  const el2 = document.getElementById('errSplit'); el2.textContent = err2Txt; el2.className = 'metric ' + err2Cls;
+  const el3 = document.getElementById('errLagrange'); el3.textContent = e3.toFixed(3) + ' / 255'; el3.className = 'metric good';
+
+  const note = document.getElementById('fp16Note');
+  if (err1Cls === 'bad') {
+    note.className = 'result bad';
+    note.innerHTML = '<strong>朴素 FP16 失效：</strong>当 R=' + R.toFixed(3) + '、NdotH=' + nh.toFixed(3) + ' 时，<code>a²-1</code> 被截断或 <code>(a/d)²</code> 超出 FP16 上限 65504，高光会出现肉眼可见色带或黑斑；Lagrange 叉积法因为 <code>|N×H|</code> 贴近 0，保留了完整 10 bit 有效精度，误差仅 <strong>' + e3.toFixed(3) + '/255</strong>。';
+  } else {
+    note.className = 'result';
+    note.innerHTML = '<strong>精度核对：</strong>当前参数下 Lagrange 叉积法误差仅 <strong>' + e3.toFixed(3) + '/255</strong>（不足 1 个 8-bit 色阶）。试着把 Roughness 拉到 0.05 或 0.02、NdotH 拉近 0.996–1.000，就能立刻触发朴素 FP16 断层和溢出。';
+  }
+}
+document.getElementById('rSlider').addEventListener('input', evalGGX);
+document.getElementById('nhSlider').addEventListener('input', evalGGX);
+document.getElementById('presetBlock').onclick = () => { document.getElementById('rSlider').value = 0.289; document.getElementById('nhSlider').value = 0.996; evalGGX(); };
+document.getElementById('presetMirror').onclick = () => { document.getElementById('rSlider').value = 0.050; document.getElementById('nhSlider').value = 0.999; evalGGX(); };
+document.getElementById('presetMin').onclick = () => { document.getElementById('rSlider').value = 0.020; document.getElementById('nhSlider').value = 1.000; evalGGX(); };
+evalGGX();
+
+// Shader pitfalls switcher
+const SHADER_TRAPS = {
+  strip: {
+    code: `<span class="bad">// 错误：24 份序列化 .mat 均未开启 _HIT_GLOW_ON，打包时 Unity 会把变体直接裁掉！</span>
+#pragma shader_feature_local_fragment _HIT_GLOW_ON
+
+<span class="ok">// 正确：仅增加 1 个片元变体，保证运行时克隆材质 EnableKeyword 永远有效</span>
+#pragma multi_compile_local_fragment _ _HIT_GLOW_ON`,
+    text: '<strong>为什么 Editor 看不出来？</strong>Unity Editor 会按需现场编译所有变体；但打 Android/iOS 真机包时，构建管线只保留被序列化材质或 ShaderVariantCollection 显式勾选的 shader_feature 变体。凡是只在 C# 运行时 EnableKeyword 的关键字，必须用 multi_compile_local*。'
+  },
+  stage: {
+    code: `<span class="bad">// 错误：_USE_MAINTEX 仅定义在片元阶段，vert 里的 Varyings.uv 找不到宏定义！</span>
+#pragma shader_feature_local_fragment _USE_MAINTEX
+
+<span class="ok">// 正确：VS 与 FS 共用 Varyings.uv 条件编译，必须用跨阶段局部宏</span>
+#pragma shader_feature_local _USE_MAINTEX`,
+    text: '<strong>阶段一致性规则：</strong>只要宏同时控制 Attributes / Varyings / vert 与 frag，就不能带 _fragment 后缀；而 _HIT_GLOW_ON 只在 frag 内部使用，带 _fragment 可以避免生成多余的顶点着色器变体。'
+  },
+  backface: {
+    code: `<span class="bad">// 错误：当 dot(N, H) &lt; 0（背面，夹角 90°–180°）时，|N×H|² 会重新趋近 0！</span>
+float sin2 = dot(cross(normal, H), cross(normal, H));
+
+<span class="ok">// 正确：背面显式钳回 1.0，杜绝暗面冒出反向假高光</span>
+half NdotH = dot(normal, H);
+float sin2 = NdotH &gt; 0.0h ? (float)dot(nxh, nxh) : 1.0;`,
+    text: '<strong>边界反例检查：</strong>sin²(175°) ≈ 0.0076 与 sin²(5°) 完全一样！同样，合并双高光 G_Smith 时也不可约去分子的 NdotL，否则背光面会被第二高光方向照亮。'
+  }
+};
+function showShaderTrap(k) {
+  document.querySelectorAll('#shaderTrapTabs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.st === k)));
+  document.getElementById('shaderTrapCode').innerHTML = SHADER_TRAPS[k].code;
+  document.getElementById('shaderTrapText').innerHTML = SHADER_TRAPS[k].text;
+}
+document.querySelectorAll('#shaderTrapTabs button').forEach(b => b.onclick = () => showShaderTrap(b.dataset.st));
+showShaderTrap('strip');
+
+// 4. Animation P2-B simpleperf comparison
+const ANIM_DATA = {
+  b66: {
+    syms: [
+      { name: 'FindRelativeTransformWithPath', pct: 1.49, color: '#e06b50' },
+      { name: 'RenderNodeQueue::Reset', pct: 0.89, color: '#e9a74c' },
+      { name: 'TransformVerticesInnerLoop (GfxW)', pct: 0.76, color: '#c4a7ff' },
+      { name: 'ShaderPropertySheet::FindProperty', pct: 0.55, color: '#88b8ff' },
+      { name: 'Animation::UpdateAnimation', pct: 0.46, color: '#e06b50' },
+      { name: 'GameObject::QueryComponentByType', pct: 0.31, color: '#e9a74c' }
+    ],
+    main: '16.72 ms', gfx: '6.78 ms', fps: '56.3 / 6.4%',
+    note: 'Build 66（96 只鸭子）：无状态的 clip.SampleAnimation 让 FindRelativeTransformWithPath 霸占 UnityMain 用户态第一，叠加每帧重复写 Transform 标脏整棵骨骼树。'
+  },
+  b69: {
+    syms: [
+      { name: 'FindRelativeTransformWithPath', pct: 0.00, color: '#32d296' },
+      { name: 'RenderNodeQueue::Reset', pct: 0.97, color: '#57cbb1' },
+      { name: 'SkinnedMesh::CalculateTransform', pct: 0.84, color: '#88b8ff' },
+      { name: 'TransformVerticesInnerLoop (GfxW)', pct: 0.76, color: '#c4a7ff' },
+      { name: 'Animation::ValidateBoundCurves', pct: 0.69, color: '#57cbb1' },
+      { name: 'Animation::UpdateAnimation', pct: 0.03, color: '#32d296' }
+    ],
+    main: '10.92 ms', gfx: '4.50 ms', fps: '59.0 / 1.6%',
+    note: 'Build 69（Animation.Sample + 脏标去重）：FindRelativeTransformWithPath 彻底清零（0.000 ms/f），静置 UnityMain 暴降 -5.80 ms（16.72 → 10.92 ms），静置锁满 60.0 FPS / 0.0% 掉帧，连射在同频 414 MHz 下升至 59.0 FPS（掉帧 -75%）！'
+  }
+};
+function renderAnim(k) {
+  document.querySelectorAll('#animCompareTabs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ac === k)));
+  const d = ANIM_DATA[k];
+  const box = document.getElementById('animSymBars');
+  box.innerHTML = d.syms.map(s => `
+    <div class="sym-item">
+      <code>${s.name}</code>
+      <span class="meter"><i style="width:${Math.min(100, s.pct / 1.6 * 100)}%;background:${s.color}"></i></span>
+      <span class="mono" style="text-align:right">${s.pct.toFixed(2)}%</span>
+    </div>`).join('');
+  document.getElementById('acMain').textContent = d.main;
+  document.getElementById('acMain').className = 'metric ' + (k === 'b69' ? 'good' : 'bad');
+  document.getElementById('acGfx').textContent = d.gfx;
+  document.getElementById('acFps').textContent = d.fps;
+  document.getElementById('acFps').className = 'metric ' + (k === 'b69' ? 'good' : 'warn');
+  document.getElementById('acNote').textContent = d.note;
+}
+document.querySelectorAll('#animCompareTabs button').forEach(b => b.onclick = () => renderAnim(b.dataset.ac));
+renderAnim('b66');
+
+// 5. GPU Frequency Normalization Calculator + Full Scoreboard
+const NORM_DATA = {
+  '1364_i': {
+    label: 'Lv 1364 静置',
+    items: [
+      { stage: 'Build 66 A（基线）', fps: 59.5, gpu: 89.0, mhz: 414, temp: '44.0°C' },
+      { stage: 'Build 66 P1（屏外剔除）', fps: 60.0, gpu: 77.8, mhz: 414, temp: '44.x°C' },
+      { stage: 'Build 69 P1+P2（+FP16 Shader）', fps: 60.0, gpu: 73.7, mhz: 342, temp: '38.5°C' }
+    ]
+  },
+  '1364_v': {
+    label: 'Lv 1364 连射',
+    items: [
+      { stage: 'Build 66 A（基线）', fps: 49.4, gpu: 89.3, mhz: 414, temp: '45.6°C' },
+      { stage: 'Build 66 P1（全部开启）', fps: 57.7, gpu: 81.4, mhz: 414, temp: '46.3°C' },
+      { stage: 'Build 69 P1+P2（完整版）', fps: 60.0, gpu: 73.7, mhz: 378, temp: '38.7°C' }
+    ]
+  },
+  '558_v': {
+    label: 'Lv 558 连射',
+    items: [
+      { stage: 'Build 66 A（基线）', fps: 49.3, gpu: 87.3, mhz: 414, temp: '45.8°C' },
+      { stage: 'Build 66 B3（仅停旧炮口）', fps: 53.9, gpu: 86.3, mhz: 414, temp: '46.2°C' },
+      { stage: 'Build 69 P1+P2（完整版）', fps: 60.0, gpu: 76.5, mhz: 378, temp: '39.2°C' }
+    ]
+  },
+  '1351_v': {
+    label: 'Lv 1351 连射（同频 414 MHz）',
+    items: [
+      { stage: 'Build 66 A（基线）', fps: 48.0, gpu: 96.0, mhz: 414, temp: '46.4°C' },
+      { stage: 'Build 66 P1（全部开启）', fps: 56.3, gpu: 96.6, mhz: 414, temp: '46.8°C' },
+      { stage: 'Build 69 P1+P2（完整版）', fps: 59.0, gpu: 90.1, mhz: 414, temp: '40.3°C' }
+    ]
+  }
+};
+function renderNorm(k) {
+  document.querySelectorAll('#normTabs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.n === k)));
+  const d = NORM_DATA[k];
+  const baseWork = (d.items[0].gpu * d.items[0].mhz) / d.items[0].fps;
+  document.getElementById('normCards').innerHTML = d.items.map((it, idx) => {
+    const work = (it.gpu * it.mhz) / it.fps;
+    const pct = (work / baseWork * 100);
+    const delta = pct - 100;
+    const cls = idx === 0 ? '' : (pct <= 78 ? 'good' : 'warn');
+    return `<div class="${idx === 2 ? 'mint' : 'card'}">
+      <span class="small">${it.stage} · ${it.temp}</span>
+      <b class="metric ${cls}" style="margin:6px 0">${pct.toFixed(1)}%${idx > 0 ? ' (' + delta.toFixed(1) + '%)' : ''}</b>
+      <div class="small mono">${it.fps.toFixed(1)} FPS · ${it.gpu.toFixed(1)}% @ ${it.mhz} MHz</div>
+      <div class="small mono">单帧折算：${work.toFixed(1)} MHz·%/f</div>
+    </div>`;
+  }).join('');
+  const last = d.items[2];
+  const mid = d.items[1];
+  const w0 = (d.items[0].gpu * d.items[0].mhz) / d.items[0].fps;
+  const w1 = (mid.gpu * mid.mhz) / mid.fps;
+  const w2 = (last.gpu * last.mhz) / last.fps;
+  document.getElementById('normSummary').innerHTML =
+    `<strong>${d.label} 归一化结论：</strong>相对 Build 66 A 基线，Build 69 P1+P2 单帧 GPU 算力累计降低 <strong>${(100 - w2 / w0 * 100).toFixed(1)}%</strong>；其中仅 P2 相对前一步就额外再砍掉 <strong>${(100 - w2 / w1 * 100).toFixed(1)}%</strong>。`;
+}
+document.querySelectorAll('#normTabs button').forEach(b => b.onclick = () => renderNorm(b.dataset.n));
+renderNorm('1364_i');
+
+// Full Scoreboard Table + CSV Export
+const SCORE_ROWS = [
+  ['Lv 1364 静置', 'B65 误带深剖', '42.0°C', '17–27', '—', '—', '低负载 @ 257', '— (33.78 / —)', '—', '热点', false],
+  ['Lv 1364 静置', 'B66 A（干净基线）', '44.0°C', '59.5', '16.82 / 33.34', '1.6%', '89.0% @ 414', '14.52 (5.63 / 6.96)', '5.83', '热点', false],
+  ['Lv 1364 静置', 'B66 P1（剔除）', '44.x°C', '60.0', '16.71 / 17.12', '0.0%', '77.8% @ 414', '—', '—', '热点', false],
+  ['Lv 1364 静置', 'B69 P1+P2', '38.5°C', '60.0', '16.83 / 17.44', '0.0%', '73.7% @ 342', '11.07 (3.97 / 5.63)', '4.23', '0.000 ms', true],
+  ['Lv 1364 连射', 'B66 A（基线）', '45.6°C', '49.4', '33.37 / 33.68', '21.4%', '89.3% @ 414', '17.49 (6.56 / 8.61)', '7.15', '热点', false],
+  ['Lv 1364 连射', 'B66 P1（全开）', '46.3°C', '57.7', '17.15 / —', '4.0%', '81.4% @ 414', '14.20 (4.44 / 7.56)', '6.00', '热点', false],
+  ['Lv 1364 连射', 'B69 P1+P2', '38.7°C', '60.0', '16.82 / 17.42', '0.0%', '73.7% @ 378', '10.96 (3.51 / 5.94)', '4.75', '0.000 ms', true],
+  ['Lv 558 连射', 'B66 A（基线）', '45.8°C', '49.3', '33.36 / —', '21.6%', '87.3% @ 414', '16.73 (5.96 / 8.39)', '6.97', '1.14%+', false],
+  ['Lv 558 连射', 'B66 B3（仅停旧炮口）', '46.2°C', '53.9', '—', '11.2%', '86.3% @ 414', '15.74', '6.47', '1.14%', false],
+  ['Lv 558 连射', 'B69 P1+P2', '39.2°C', '60.0', '16.76 / 17.27', '0.0%', '76.5% @ 378', '11.09 (3.64 / 5.91)', '4.76', '0.000 ms', true],
+  ['Lv 650 静置', 'B66 A（基线）', '44.9°C', '52.4', '33.35 / —', '14.4%', '98.0% @ 414', '15.08 (6.29 / —)', '—', '—', false],
+  ['Lv 650 静置', 'B66 P1（全开）', '45.x°C', '60.0', '16.73 / 17.51', '0.0%', '85.0% @ 414', '— (5.21 / —)', '—', '—', false],
+  ['Lv 650 静置', 'B69 P1+P2', '39.6°C', '60.0', '16.74 / 17.91', '0.0%', '77.8% @ 455', '10.93 (3.88 / 5.42)', '4.18', '0.000 ms', true],
+  ['Lv 650 9连点', 'B69 P1+P2', '39.8°C', '59.5', '16.90 / 32.65', '0.8%', '78.5% @ 414', '9.87 (3.46 / 5.02)', '3.91', '0.000 ms', true],
+  ['Lv 1351 静置', 'B66 A（基线）', '46.4°C', '59.0', '17.03 / 33.33', '1.6%', '93.9% @ 414', '14.58 (5.11 / 7.66)', '5.75', '1.49%', false],
+  ['Lv 1351 静置', 'B69 P1+P2', '40.2°C', '60.0', '16.77 / 17.41', '0.0%', '76.4% @ 438', '10.92 (3.69 / 5.68)', '4.50', '0.000 ms', true],
+  ['Lv 1351 连射', 'B66 A（基线）', '46.4°C', '48.0', '33.37 / 50.04', '24.0%', '96.0% @ 414', '17.42 (5.82 / 9.26)', '7.37', '1.29%+', false],
+  ['Lv 1351 连射', 'B66 P1（全开）', '46.8°C', '56.3', '33.33 / 33.38', '6.4%', '96.6% @ 414', '14.68 (4.66 / 7.93)', '6.21', '1.29%', false],
+  ['Lv 1351 连射', 'B69 P1+P2', '40.3°C', '59.0', '16.70 / 33.56', '1.6%', '90.1% @ 414', '11.79 (3.63 / 6.61)', '5.42', '0.000 ms', true]
+];
+document.getElementById('scoreRows').innerHTML = SCORE_ROWS.map(r => `
+  <tr class="${r[10] ? 'hl-row' : ''}">
+    <td>${r[0]}</td><td>${r[1]}</td><td class="num-col">${r[2]}</td><td class="num-col">${r[3]}</td>
+    <td class="num-col">${r[4]}</td><td class="num-col">${r[5]}</td><td class="num-col">${r[6]}</td>
+    <td class="num-col">${r[7]}</td><td class="num-col">${r[8]}</td><td class="num-col">${r[9]}</td>
+  </tr>`).join('');
+
+document.getElementById('downloadCsv').onclick = () => {
+  const hdr = ['关卡与场景','构建与配置','温度','Avg_FPS','P95_Max_ms','超18ms比例','GPU_MHz','UnityMain_ms','GfxW_ms','FindRelPath'];
+  const csv = [hdr.join(','), ...SCORE_ROWS.map(r => r.slice(0, 10).map(v => '"' + String(v).replace(/"/g, '""') + '"').join(','))].join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'StackShoot-SM-G9600-三轮真机实测.csv';
+  a.click();
+};
+
+// Checklist counter
+const checks = document.querySelectorAll('#checklist input');
+function syncChecks() {
+  const n = [...checks].filter(c => c.checked).length;
+  document.getElementById('checkCount').textContent = `${n} / ${checks.length} 已勾选`;
+}
+checks.forEach(c => c.addEventListener('change', syncChecks));
+
+// Download offline HTML
+document.getElementById('downloadHtml').onclick = () => {
+  const html = '<!doctype html>\n' + document.documentElement.outerHTML;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+  a.download = 'StackShoot-真机CPU-GPU全链路优化实战.html';
+  a.click();
+};
+</script>
+</body>
+</html>

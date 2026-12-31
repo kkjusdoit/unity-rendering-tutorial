@@ -98,6 +98,25 @@
   <main class="grid">
     <article class="card">
       <div class="meta">
+        <span class="tag indigo">05 · 真机性能实战</span>
+        <span>2026-12-31</span>
+        <span>Unity 6 URP · Android · simpleperf</span>
+        <span>离线交互 · 实测 CSV 可下载</span>
+      </div>
+      <h2><a href="stackshoot-performance/">真机只跑 17 帧，为什么优化前先改了两行构建参数？</a></h2>
+      <p>StackShoot 在骁龙 845 上的三轮真机全链路复盘：拆穿 <code>AllowDebugging + DeepProfiling + OptimizeSize</code> 造成的 6 倍 IL2CPP 假瓶颈；同包 A/B 拆解屏外行剔除、停止隐藏旧粒子与点击早退；用 IEEE-754 FP16 模拟器讲透 GGX 高光精度灾难、<code>shader_feature</code> 打包裁剪坑，以及用 <code>Animation.Sample()</code> 将 96 只鸭子的骨骼查表清零到 0.000 ms。</p>
+      <div class="actions">
+        <a class="btn indigo" href="stackshoot-performance/#trap">先做构建判断 →</a>
+        <a class="btn" href="stackshoot-performance/#p1">P1 同包 A/B 拆解</a>
+        <a class="btn" href="stackshoot-performance/#shader">FP16 着色器实验</a>
+        <a class="btn" href="stackshoot-performance/#anim">骨骼查表清零</a>
+        <a class="btn" href="stackshoot-performance/#scoreboard">三轮总成绩单</a>
+        <a class="btn" href="stackshoot-performance/index.html" download="StackShoot-真机CPU-GPU全链路优化实战.html">下载离线单页</a>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="meta">
         <span class="tag teal">04 · 录屏工程实战</span>
         <span>2026-12-31</span>
         <span>Unity 6 · DLL · Recorder</span>
